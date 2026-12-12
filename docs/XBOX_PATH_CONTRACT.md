@@ -63,8 +63,8 @@ the Xbox path mapper:
   This rejects symlinks in path components rather than following them outside
   the configured roots. Compilation intentionally fails if the platform
   lacks the required no-follow/directory flags.
-- Open/read/write/seek/close use opaque, generation-tagged 32-bit handles
-  backed by a bounded 128-entry table. Stale handles fail with `-EBADF`.
+- Open/read/write/seek/flush/metadata/resize/close use opaque, generation-tagged 32-bit handles
+  backed by a bounded 128-entry table. Explicit-offset `pread`/`pwrite` operations preserve the shared file cursor. Stale handles fail with `-EBADF`.
   The table and descriptor operations are serialized with a C11 atomic lock.
 - Errors are negative POSIX `errno` values; read/write return byte counts
   on success. Handles are adapter tokens, not yet Xbox kernel `HANDLE`
