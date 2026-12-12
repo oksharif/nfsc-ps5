@@ -17,6 +17,7 @@ int main(void)
     nfsc_xbox_file_network_open_information network;
     nfsc_xbox_file_position_information position;
     nfsc_xbox_file_end_of_file_information eof;
+    nfsc_xbox_file_fs_size_information volume;
     assert(mkdtemp(base)!=NULL);
     snprintf(game,sizeof(game),"%s/game",base); snprintf(save,sizeof(save),"%s/save",base);
     assert(mkdir(game,0700)==0); assert(mkdir(save,0700)==0);
@@ -25,6 +26,14 @@ int main(void)
     assert(nfsc_xbox_fs_init(&fs,game,save)==0);
     st=nfsc_xbox_nt_create_file(&fs,&h,"D:\\asset.bin",NFSC_GENERIC_READ|NFSC_GENERIC_WRITE,NFSC_FILE_OPEN,0600,&io);
     assert(st==NFSC_STATUS_SUCCESS && io.information==NFSC_IO_OPENED);
+    st=nfsc_xbox_nt_query_volume_information_file(&fs,h,NFSC_FILE_FS_SIZE_INFORMATION,&volume,sizeof(volume),&io);
+    assert(st==NFSC_STATUS_SUCCESS && io.information==sizeof(volume));
+    assert(volume.sectors_per_allocation_unit==32 && volume.bytes_per_sector==512);
+    assert(volume.total_allocation_units>0 && volume.available_allocation_units>=0);
+    st=nfsc_xbox_nt_query_volume_information_file(&fs,h,NFSC_FILE_FS_SIZE_INFORMATION,&volume,1,&io);
+    assert(st==NFSC_STATUS_INFO_LENGTH_MISMATCH);
+    st=nfsc_xbox_nt_query_volume_information_file(&fs,h,1,&volume,sizeof(volume),&io);
+    assert(st==NFSC_STATUS_NOT_IMPLEMENTED);
     st=nfsc_xbox_nt_query_information_file(&fs,h,NFSC_FILE_STANDARD_INFORMATION,&standard,sizeof(standard),&io);
     assert(st==NFSC_STATUS_SUCCESS && io.information==sizeof(standard));
     assert(standard.end_of_file==6 && standard.number_of_links>=1 && standard.directory==0);
