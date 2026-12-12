@@ -3,34 +3,37 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 int main(void)
 {
-    struct nfsc_xbox_create_plan p;
-    assert(nfsc_xbox_create_plan(NFSC_GENERIC_READ,NFSC_FILE_OPEN,0644,&p)==0);
-    assert((p.host_flags&O_ACCMODE)==O_RDONLY);
-    assert((p.host_flags&(O_CREAT|O_TRUNC|O_EXCL))==0);
-    assert(nfsc_xbox_create_plan(NFSC_GENERIC_READ|NFSC_GENERIC_WRITE,
-                                  NFSC_FILE_SUPERSEDE,0600,&p)==0);
-    assert((p.host_flags&O_ACCMODE)==O_RDWR);
-    assert((p.host_flags&(O_CREAT|O_TRUNC))==(O_CREAT|O_TRUNC));
-    assert(p.host_mode==0600);
-    assert(nfsc_xbox_create_plan(NFSC_FILE_WRITE_DATA,NFSC_FILE_CREATE,0666,&p)==0);
-    assert((p.host_flags&(O_CREAT|O_EXCL))==(O_CREAT|O_EXCL));
-    assert((p.host_flags&O_ACCMODE)==O_WRONLY);
-    assert(nfsc_xbox_create_plan(NFSC_FILE_APPEND_DATA,NFSC_FILE_OPEN_IF,0640,&p)==0);
-    assert((p.host_flags&(O_CREAT|O_APPEND))==(O_CREAT|O_APPEND));
-    assert(nfsc_xbox_create_plan(NFSC_GENERIC_WRITE,NFSC_FILE_OVERWRITE,0600,&p)==0);
-    assert((p.host_flags&O_TRUNC)!=0 && (p.host_flags&O_CREAT)==0);
-    assert(nfsc_xbox_create_plan(NFSC_GENERIC_READ,99,0600,&p)==-EINVAL);
-    assert(nfsc_xbox_create_plan(NFSC_GENERIC_READ,NFSC_FILE_OPEN,0600,NULL)==-EINVAL);
-    assert(nfsc_ntstatus_from_errno(0)==NFSC_STATUS_SUCCESS);
-    assert(nfsc_ntstatus_from_errno(EBADF)==NFSC_STATUS_INVALID_HANDLE);
-    assert(nfsc_ntstatus_from_errno(EINVAL)==NFSC_STATUS_INVALID_PARAMETER);
-    assert(nfsc_ntstatus_from_errno(EACCES)==NFSC_STATUS_ACCESS_DENIED);
-    assert(nfsc_ntstatus_from_errno(EEXIST)==NFSC_STATUS_OBJECT_NAME_COLLISION);
-    assert(nfsc_ntstatus_from_errno(ENOENT)==NFSC_STATUS_OBJECT_NAME_NOT_FOUND);
-    assert(nfsc_ntstatus_from_errno(ENOTDIR)==NFSC_STATUS_OBJECT_PATH_NOT_FOUND);
-    assert(nfsc_ntstatus_from_errno(ENOSPC)==NFSC_STATUS_DISK_FULL);
-    puts("Xbox NT file contract tests passed");
-    return 0;
+    char base[]="/tmp/nfsc_nt_file_XXXXXX", game[512], save[512], path[512], data[16]={0};
+    nfsc_xbox_fs fs; nfsc_xbox_handle h=0; nfsc_xbox_io_status_block io;
+    int64_t off=0; nfsc_ntstatus st;
+    assert(mkdtemp(base)!=NULL);
+    snprintf(game,sizeof(game),"%s/game",base); snprintf(save,sizeof(save),"%s/save",base);
+    assert(mkdir(game,0700)==0); assert(mkdir(save,0700)==0);
+    snprintf(path,sizeof(path),"%s/asset.bin",game);
+    FILE *f=fopen(path,"wb"); assert(f); assert(fwrite("Carbon",1,6,f)==6); fclose(f);
+    assert(nfsc_xbox_fs_init(&fs,game,save)==0);
+    st=nfsc_xbox_nt_create_file(&fs,&h,"D:\\asset.bin",NFSC_GENERIC_READ,NFSC_FILE_OPEN,0600,&io);
+    assert(st==NFSC_STATUS_SUCCESS && io.information==NFSC_IO_OPENED);
+    st=nfsc_xbox_nt_read_file(&fs,h,data,6,&off,&io);
+    assert(st==NFSC_STATUS_SUCCESS && io.information==6 && memcmp(data,"Carbon",6)==0);
+    off=6; st=nfsc_xbox_nt_read_file(&fs,h,data,1,&off,&io);
+    assert(st==NFSC_STATUS_END_OF_FILE && io.information==0);
+    assert(nfsc_xbox_nt_close(&fs,h)==NFSC_STATUS_SUCCESS);
+    assert(nfsc_xbox_nt_close(&fs,h)==NFSC_STATUS_INVALID_HANDLE);
+    st=nfsc_xbox_nt_create_file(&fs,&h,"D:\\new.bin",NFSC_GENERIC_WRITE,NFSC_FILE_CREATE,0600,&io);
+    assert(st==NFSC_STATUS_SUCCESS && io.information==NFSC_IO_CREATED);
+    st=nfsc_xbox_nt_write_file(&fs,h,"OK",2,NULL,&io);
+    assert(st==NFSC_STATUS_SUCCESS && io.information==2);
+    assert(nfsc_xbox_nt_close(&fs,h)==NFSC_STATUS_SUCCESS);
+    st=nfsc_xbox_nt_create_file(&fs,&h,"D:\\new.bin",NFSC_GENERIC_WRITE,NFSC_FILE_CREATE,0600,&io);
+    assert(st==NFSC_STATUS_OBJECT_NAME_COLLISION);
+    nfsc_xbox_fs_destroy(&fs);
+    unlink(path); snprintf(path,sizeof(path),"%s/new.bin",game); unlink(path);
+    rmdir(game); rmdir(save); rmdir(base);
+    puts("Xbox NT file bridge tests passed"); return 0;
 }
