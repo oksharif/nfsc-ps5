@@ -76,9 +76,10 @@ nfsc_guest_ram_result nfsc_guest_ram_map_init(
         return NFSC_GUEST_RAM_HOST_FAILURE;
     m->span_reserved = 1;
 
-    if ((uintptr_t)m->span_base % host_page_size != 0)
-        return nfsc_guest_ram_map_shutdown(m) == NFSC_GUEST_RAM_OK
-            ? NFSC_GUEST_RAM_HOST_FAILURE : NFSC_GUEST_RAM_HOST_FAILURE;
+    if ((uintptr_t)m->span_base % host_page_size != 0) {
+        (void)nfsc_guest_ram_map_shutdown(m);
+        return NFSC_GUEST_RAM_HOST_FAILURE;
+    }
 
     if (!m->host.create_backing(m->host_context, ram_size, &m->backing) ||
         !m->backing) {
