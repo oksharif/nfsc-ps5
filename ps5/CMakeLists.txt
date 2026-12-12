@@ -66,6 +66,10 @@ if(NFSC_GEN_DIR)
 endif()
 
 add_library(nfsc_ps5_host_contract INTERFACE)
+# The Xbox path parser is platform-independent and is the first concrete
+# filesystem boundary shared by host tests and the eventual PS5 backend.
+add_subdirectory(host)
+target_link_libraries(nfsc_ps5_host_contract INTERFACE nfsc_xbox_path)
 add_library(nfsc_ps5_runtime_contract INTERFACE)
 add_library(nfsc_ps5_app_contract INTERFACE)
 
