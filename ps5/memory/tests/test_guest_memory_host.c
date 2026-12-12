@@ -26,24 +26,24 @@ int main(void)
     memset(&f, 0, sizeof(f));
     assert(nfsc_guest_mem_init(&m, &ops, &f, 64u*1024u*1024u, 28u));
 
-    assert(nfsc_guest_mem_reserve(&m, 0x100123u, 0x2000u, 4u, 0)
+    assert(nfsc_guest_mem_reserve(&m, 0x75000123u, 0x2000u, 4u, 0)
            == NFSC_GUEST_MEM_SUCCESS);
     assert(f.reserve_calls == 1);
-    assert(nfsc_guest_mem_commit(&m, 0x100000u, 0x1000u, 4u)
+    assert(nfsc_guest_mem_commit(&m, 0x75000000u, 0x1000u, 4u)
            == NFSC_GUEST_MEM_SUCCESS);
-    assert(nfsc_guest_mem_commit(&m, 0x300000u, 0x1000u, 4u)
+    assert(nfsc_guest_mem_commit(&m, 0x75020000u, 0x1000u, 4u)
            == NFSC_GUEST_MEM_NOT_RESERVED);
-    assert(nfsc_guest_mem_free(&m, 0x100000u, 0x1000u, 0)
+    assert(nfsc_guest_mem_free(&m, 0x75000000u, 0x1000u, 0)
            == NFSC_GUEST_MEM_SUCCESS);
     assert(f.decommit_calls == 1);
-    assert(nfsc_guest_mem_free(&m, 0x100000u, 1u, 1)
+    assert(nfsc_guest_mem_free(&m, 0x75000000u, 1u, 1)
            == NFSC_GUEST_MEM_INVALID); /* Xbox MEM_RELEASE requires size=0 */
-    assert(nfsc_guest_mem_free(&m, 0x100000u, 0u, 1)
+    assert(nfsc_guest_mem_free(&m, 0x75000000u, 0u, 1)
            == NFSC_GUEST_MEM_SUCCESS);
     assert(f.release_calls == 1);
 
     f.fail_commit = 1;
-    assert(nfsc_guest_mem_reserve(&m, 0x200000u, 0x1000u, 4u, 1)
+    assert(nfsc_guest_mem_reserve(&m, 0x75010000u, 0x1000u, 4u, 1)
            == NFSC_GUEST_MEM_HOST_FAILURE);
     assert(f.release_calls == 2); /* failed commit rolled reservation back */
 
