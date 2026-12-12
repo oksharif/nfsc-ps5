@@ -6,14 +6,8 @@
 #include <string.h>
 #include <unistd.h>
 
-#ifndef O_NOFOLLOW
-#define O_NOFOLLOW 0
-#endif
-#ifndef O_DIRECTORY
-#define O_DIRECTORY 0
-#endif
-#ifndef O_CLOEXEC
-#define O_CLOEXEC 0
+#if !defined(O_NOFOLLOW) || !defined(O_DIRECTORY)
+#error "Secure Xbox filesystem requires O_NOFOLLOW and O_DIRECTORY"
 #endif
 
 static int copy_root(char *out, size_t capacity, const char *input)
