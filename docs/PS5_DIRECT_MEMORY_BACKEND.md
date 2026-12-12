@@ -144,3 +144,13 @@ Next non-mutating check: resolve and call only the documented zero-argument
 direct-memory-size query (if its symbol resolves), report the returned pool
 size, and continue to avoid allocation/mapping until the API contract and
 firmware-specific behavior are sufficiently established.
+
+## Direct-memory size query probe (FW 13.60)
+
+The next probe resolves `sceKernelGetDirectMemorySize` with
+`dlsym(RTLD_DEFAULT, ...)`. If present, it calls this zero-argument query
+and reports the returned byte count. This is intended as a non-mutating
+capability query: it does not allocate, map, unmap, protect, or release memory.
+The result is meaningful only if the function's ABI and return value match the
+expected SDK contract on the tested firmware. The probe must be run on the
+target console to obtain the value; CI only verifies cross-compilation.
