@@ -27,10 +27,14 @@ jobs:
       - name: Check out port
         uses: actions/checkout@v4
 
-      - name: Install host build tools
+      - name: Check host build tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build unzip curl
+          command -v cmake
+          command -v ninja
+          command -v curl
+          command -v unzip
+          command -v sha256sum
+          command -v readelf
 
       - name: Download pinned PayloadSDK release
         env:
