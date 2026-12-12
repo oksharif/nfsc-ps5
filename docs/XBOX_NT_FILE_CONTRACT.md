@@ -9,6 +9,7 @@ Xbox kernel ABI and does not import reference runtime implementation code.
 - `NtCreateFile`-shaped create/open bridge for regular files and six create
   dispositions, with IOSB-style status/information reporting.
 - `NtReadFile` and `NtWriteFile`, using current-position or explicit-offset I/O.
+- `NtFlushBuffersFile` using the filesystem adapter's `fsync` operation.
 - `NtClose` with stale-handle rejection.
 - `NtQueryInformationFile` supports:
   - `FileBasicInformation` (class 4): timestamps and readonly/directory/normal
