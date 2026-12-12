@@ -48,30 +48,38 @@ validates this path-translation contract only; it is not a PS5 filesystem
 backend or a launchable game.
 
 
-## Synchronous filesystem adapter
+## Synchronous filesystem and handle adapter
 
-`ps5/host/nfsc_xbox_fs.h/.c` now provides a small POSIX-backed boundary on
-top of the path mapper:
+`ps5/host/nfsc_xbox_fs.h/.c` provides a POSIX-backed boundary on top of
+the Xbox path mapper:
 
-- Initialize explicit absolute game-data and save roots.
-- Resolve DOS drive paths and the currently supported device-object paths.
-- Open, read, write, seek, close, stat, create a directory, and unlink.
-- Errors are returned as negative POSIX `errno` values; read/write return
-  byte counts on success.
-- File descriptors are host descriptors, not Xbox `HANDLE` values. This
-  layer does not implement NT status translation, object attributes,
-  share-access arbitration, directory enumeration, asynchronous I/O,
-  symbolic-link objects, or Xbox file-handle tables.
+- Initialization opens and retains directory descriptors for the configured
+  absolute game-data and save roots. Both directories must already exist.
+- Xbox DOS drive paths and the supported device-object paths are resolved
+  relative to one of those roots.
+- Parent components are traversed with `openat(O_DIRECTORY | O_NOFOLLOW)`;
+  the final component is opened with `openat(O_NOFOLLOW)`. Metadata and
+  mutations use `fstatat(AT_SYMLINK_NOFOLLOW)`, `mkdirat`, and `unlinkat`.
+  This rejects symlinks in path components rather than following them outside
+  the configured roots. Compilation intentionally fails if the platform
+  lacks the required no-follow/directory flags.
+- Open/read/write/seek/close use opaque, generation-tagged 32-bit handles
+  backed by a bounded 128-entry table. Stale handles fail with `-EBADF`.
+  The table and descriptor operations are serialized with a C11 atomic lock.
+- Errors are negative POSIX `errno` values; read/write return byte counts
+  on success. Handles are adapter tokens, not yet Xbox kernel `HANDLE`
+  values or NT object-manager semantics.
+- `nfsc_xbox_fs_destroy` closes outstanding descriptors and root handles.
+  The caller must stop concurrent filesystem operations before destroying it.
 
-The adapter currently uses ordinary POSIX path operations. The lexical path
-parser blocks traversal components, but this version does **not** prevent a
-pre-existing symlink beneath a configured root from redirecting access outside
-that root. It must only be used with trusted, locally staged content until a
-root-fd/openat-based containment layer is added. Save subdirectories such as
-`TitleData` and `UserData` must be provisioned before files beneath them
-are opened; this adapter intentionally does not create parent directories.
+The adapter is synchronous. It does not yet implement NT status translation,
+object attributes, share-access arbitration, directory enumeration,
+asynchronous I/O, symbolic-link objects, or Xbox kernel handle semantics.
+Save subdirectories such as `TitleData` and `UserData` must be provisioned
+before files beneath them are opened; parent-directory creation is not
+implicit.
 
-Host CI tests exercise create/write/seek/read/stat/unlink, save-drive mapping,
-invalid traversal and unsupported drives. Passing those tests validates the
-synchronous adapter only, not full Xbox NT file semantics or PS5 runtime
-permissions.
+Host CI tests exercise file lifecycle, stale-handle rejection, save-drive
+mapping, invalid traversal, unsupported drives, and rejection of symlink
+escapes. Passing those tests validates this adapter only, not the complete
+Xbox NT filesystem contract or PS5 runtime permissions.
