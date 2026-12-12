@@ -17,6 +17,8 @@ Xbox kernel ABI and does not import reference runtime implementation code.
   - `FileStandardInformation` (class 5): allocation size, EOF, link count,
     delete-pending (always false), and directory flag.
   - `FilePositionInformation` (class 14): current byte offset.
+  - `FileNetworkOpenInformation` (class 34): timestamps, EOF, rounded allocation size,
+    and attributes for path/metadata probes.
 - `NtSetInformationFile` supports:
   - `FilePositionInformation` (class 14): seek to a nonnegative byte offset.
   - `FileEndOfFileInformation` (class 20): truncate/extend to a nonnegative size.
@@ -32,9 +34,9 @@ class numbering must still be verified against the target XDK headers before
 wiring game imports. Share-access arbitration, OBJECT_ATTRIBUTES, root-relative
 names, asynchronous I/O, events/APCs, directory enumeration, rename/link,
 delete-pending, allocation reservation, and setting basic timestamps/attributes
-are not implemented. FileStandardInformation allocation size is reported from
-POSIX allocated blocks (512-byte units), not guaranteed to match Xbox volume
-allocation semantics. FileBasicInformation creation time is unavailable and
+are not implemented. FileStandardInformation and FileNetworkOpenInformation allocation sizes are
+reported rounded to 4 KiB, matching the Carbon compatibility layer's current
+metadata convention; this is not a claim about the physical host allocation unit. FileBasicInformation creation time is unavailable and
 reported as zero.
 
 The filesystem authority remains `nfsc_xbox_fs`: all paths must pass its rooted
