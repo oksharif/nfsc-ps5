@@ -1,14 +1,15 @@
 /*
- * Read-only PS5 runtime capability probe.
+ * Read-only PS5 runtime capability probe with on-screen system notification.
  *
- * Uses only libc/POSIX interfaces declared by the pinned public PayloadSDK.
- * It deliberately does not call undocumented kernel exports or alter memory.
+ * The notification entry point follows the public PayloadSDK hello_world
+ * sample. This payload does not allocate direct memory or alter system state.
  */
 #include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <unistd.h>
 #include <sys/utsname.h>
+#include <string.h>
 
 #ifndef NFSC_PAYLOAD_SDK_COMMIT
 #define NFSC_PAYLOAD_SDK_COMMIT "unknown"
@@ -18,42 +19,67 @@
 #define NFSC_BUILD_TARGET_FIRMWARE "13.60"
 #endif
 
+typedef struct nfsc_notify_request {
+    char reserved[45];
+    char message[3075];
+} nfsc_notify_request_t;
+
+/* Exported by libkernel; used by the PayloadSDK hello_world sample. */
+int sceKernelSendNotificationRequest(int, nfsc_notify_request_t *, size_t, int);
+
+static int show_notification(const char *message)
+{
+    nfsc_notify_request_t request;
+    memset(&request, 0, sizeof(request));
+    snprintf(request.message, sizeof(request.message), "%s", message);
+    return sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
+}
+
 int main(void)
 {
     struct utsname system_info;
     long page_size = -1;
     int uname_status;
+    char report[2400];
 
-    puts("NFSC PS5 capability probe");
-    puts("--------------------------");
-    printf("build_target_firmware=%s\n", NFSC_BUILD_TARGET_FIRMWARE);
-    printf("payload_sdk_commit=%s\n", NFSC_PAYLOAD_SDK_COMMIT);
-    printf("pointer_size_bytes=%zu\n", sizeof(void *));
-    printf("uintptr_size_bytes=%zu\n", sizeof(uintptr_t));
-    printf("size_t_bytes=%zu\n", sizeof(size_t));
+    /* Immediate visual proof that the payload entered main(). */
+    (void)show_notification("NFSC Probe: started on PS5");
 
 #ifdef _SC_PAGESIZE
     page_size = sysconf(_SC_PAGESIZE);
-    printf("sysconf_page_size_bytes=%ld\n", page_size);
-#else
-    puts("sysconf_page_size_bytes=unavailable_at_compile_time");
 #endif
-
     uname_status = uname(&system_info);
-    printf("uname_status=%d\n", uname_status);
+
     if (uname_status == 0) {
-        printf("os_name=%s\n", system_info.sysname);
-        printf("os_release=%s\n", system_info.release);
-        printf("os_version=%s\n", system_info.version);
-        printf("machine=%s\n", system_info.machine);
+        snprintf(report, sizeof(report),
+            "NFSC PS5 Capability Probe\n"
+            "Execution: SUCCESS\n"
+            "Build target: FW %s\n"
+            "SDK: %.12s\n"
+            "Page size: %ld bytes\n"
+            "Pointer: %zu bytes\n"
+            "OS: %.48s\n"
+            "Release: %.48s\n"
+            "Machine: %.32s\n"
+            "Direct memory: NOT TESTED",
+            NFSC_BUILD_TARGET_FIRMWARE,
+            NFSC_PAYLOAD_SDK_COMMIT,
+            page_size,
+            sizeof(void *),
+            system_info.sysname,
+            system_info.release,
+            system_info.machine);
     } else {
-        puts("uname_fields=unavailable");
+        snprintf(report, sizeof(report),
+            "NFSC PS5 Capability Probe\n"
+            "Execution: SUCCESS\n"
+            "uname: FAILED (%d)\n"
+            "Page size: %ld bytes\n"
+            "Direct memory: NOT TESTED",
+            uname_status, page_size);
     }
 
-    puts("firmware_exact_version=not_reported_by_portable_probe");
-    puts("direct_memory_api=not_probed");
-    puts("shared_alias_coherence=not_probed");
-    puts("note=uname release is not treated as an exact PS5 firmware identifier");
-    puts("status=read_only_probe_complete");
+    /* The final system toast carries the measured values. */
+    (void)show_notification(report);
     return (page_size > 0 && uname_status == 0) ? 0 : 1;
 }
