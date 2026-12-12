@@ -4,7 +4,7 @@ This clean-room layer provides a deliberately narrow, synchronous NT-shaped
 file API over the rooted POSIX filesystem adapter. It is not a binary-compatible
 Xbox kernel ABI and does not import reference runtime implementation code.
 
-The separate `nfsc_xbox_abi.h` declarations and `nfsc_xbox_abi.c`
+The separate ABI declarations in `nfsc_xbox_nt_file.h` and converters in `nfsc_xbox_abi.c`
 converters define the guest-facing 32-bit layouts independently from the host
 adapter structures. In particular, Xbox `IO_STATUS_BLOCK` is 8 bytes
 (status/pointer plus 32-bit information), while the host adapter IOSB is 16
