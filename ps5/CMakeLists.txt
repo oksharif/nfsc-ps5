@@ -1,0 +1,64 @@
+cmake_minimum_required(VERSION 3.24)
+
+# Configuration skeleton only. The Carbon game/runtime source sets are not
+# linked yet; see docs/UPSTREAM_PINS.md and docs/PS5_RUNTIME_BOUNDARY.md.
+project(nfsc_ps5_port LANGUAGES C)
+
+if(NOT CMAKE_C_COMPILER_TARGET STREQUAL "x86_64-sie-ps5")
+    message(FATAL_ERROR "Use -DCMAKE_TOOLCHAIN_FILE=ps5/cmake/ps5.cmake")
+endif()
+
+if(NOT PS5_PAYLOAD_SDK OR NOT IS_DIRECTORY "${PS5_PAYLOAD_SDK}/target/include")
+    message(FATAL_ERROR "PS5_PAYLOAD_SDK must point to an installed public PayloadSDK")
+endif()
+
+set(NFSC_SOURCE_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." CACHE PATH
+    "Carbon source checkout used for the port")
+set(NFSC_XBOXRECOMP_DIR "${NFSC_SOURCE_ROOT}/xboxrecomp" CACHE PATH
+    "Carbon's xboxrecomp toolkit")
+set(NFSC_GEN_DIR "" CACHE PATH
+    "Local generated Carbon C directory; never commit this directory")
+
+foreach(required
+    "${NFSC_SOURCE_ROOT}/src/main.c"
+    "${NFSC_SOURCE_ROOT}/src/recomp_manual.c"
+    "${NFSC_XBOXRECOMP_DIR}/CMakeLists.txt")
+    if(NOT EXISTS "${required}")
+        message(FATAL_ERROR "Required Carbon source path does not exist: ${required}")
+    endif()
+endforeach()
+
+if(NFSC_GEN_DIR AND NOT EXISTS "${NFSC_GEN_DIR}/recomp_funcs.h")
+    message(FATAL_ERROR "NFSC_GEN_DIR is set but recomp_funcs.h is missing: ${NFSC_GEN_DIR}")
+endif()
+
+# Keep the target graph explicit while PS5 host adapters are implemented.
+# No game executable is created by this skeleton. This avoids accidentally
+# compiling desktop/POSIX or Switch glue into a PS5 binary.
+add_library(nfsc_game_contract INTERFACE)
+target_include_directories(nfsc_game_contract INTERFACE
+    "${NFSC_SOURCE_ROOT}/src"
+    "${NFSC_XBOXRECOMP_DIR}/include")
+if(NFSC_GEN_DIR)
+    target_include_directories(nfsc_game_contract INTERFACE "${NFSC_GEN_DIR}")
+endif()
+
+add_library(nfsc_ps5_host_contract INTERFACE)
+add_library(nfsc_ps5_runtime_contract INTERFACE)
+add_library(nfsc_ps5_app_contract INTERFACE)
+
+target_link_libraries(nfsc_ps5_app_contract INTERFACE
+    nfsc_game_contract
+    nfsc_ps5_host_contract
+    nfsc_ps5_runtime_contract)
+
+add_custom_target(nfsc_ps5_configure
+    COMMAND ${CMAKE_COMMAND} -E echo
+        "PS5 toolchain and Carbon source paths validated; native link is not implemented yet."
+    VERBATIM)
+
+message(STATUS "Carbon source root: ${NFSC_SOURCE_ROOT}")
+message(STATUS "Carbon xboxrecomp: ${NFSC_XBOXRECOMP_DIR}")
+message(STATUS "Carbon generated C: ${NFSC_GEN_DIR}")
+message(STATUS "PS5 target: ${CMAKE_C_COMPILER_TARGET}")
+message(STATUS "Configuration skeleton only; no PS5 executable target is available yet.")
