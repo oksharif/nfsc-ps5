@@ -1,0 +1,21 @@
+{
+  "titleId": "@NFSC_TITLE_ID@",
+  "contentId": "@NFSC_CONTENT_ID@",
+  "conceptId": "@NFSC_CONCEPT_ID@",
+  "contentVersion": "@NFSC_CONTENT_VERSION@",
+  "masterVersion": "01.00",
+  "applicationCategoryType": 0,
+  "applicationDrmType": "free",
+  "attribute": 0,
+  "attribute2": 0,
+  "attribute3": 524352,
+  "ageLevel": { "default": 0 },
+  "contentBadgeType": 1,
+  "downloadDataSize": 256,
+  "requiredSystemSoftwareVersion": "0x0000000000000000",
+  "sdkVersion": "0x0000000000000000",
+  "localizedParameters": {
+    "defaultLanguage": "en-US",
+    "en-US": { "titleName": "Need for Speed: Carbon" }
+  }
+}
