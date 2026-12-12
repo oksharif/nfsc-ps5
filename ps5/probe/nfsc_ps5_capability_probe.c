@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <sys/utsname.h>
 #include <string.h>
+#include <dlfcn.h>
 
 #ifndef NFSC_PAYLOAD_SDK_COMMIT
 #define NFSC_PAYLOAD_SDK_COMMIT "unknown"
@@ -35,12 +36,17 @@ static int show_notification(const char *message)
     return sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
 }
 
+static const char *symbol_status(const char *name)
+{
+    return dlsym(RTLD_DEFAULT, name) ? "FOUND" : "MISSING";
+}
+
 int main(void)
 {
     struct utsname system_info;
     long page_size = -1;
     int uname_status;
-    char report[2400];
+    char report[3000];
 
     /* Immediate visual proof that the payload entered main(). */
     (void)show_notification("NFSC Probe: started on PS5");
@@ -61,22 +67,48 @@ int main(void)
             "OS: %.48s\n"
             "Release: %.48s\n"
             "Machine: %.32s\n"
-            "Direct memory: NOT TESTED",
+            "\nlibkernel symbol lookup (read-only):\n"
+            "ReserveVirtualRange: %s\n"
+            "AllocateDirectMemory: %s\n"
+            "MapDirectMemory: %s\n"
+            "Munmap: %s\n"
+            "ReleaseDirectMemory: %s\n"
+            "Mprotect: %s\n"
+            "No memory operations invoked.",
             NFSC_BUILD_TARGET_FIRMWARE,
             NFSC_PAYLOAD_SDK_COMMIT,
             page_size,
             sizeof(void *),
             system_info.sysname,
             system_info.release,
-            system_info.machine);
+            system_info.machine,
+            symbol_status("sceKernelReserveVirtualRange"),
+            symbol_status("sceKernelAllocateDirectMemory"),
+            symbol_status("sceKernelMapDirectMemory"),
+            symbol_status("sceKernelMunmap"),
+            symbol_status("sceKernelReleaseDirectMemory"),
+            symbol_status("sceKernelMprotect"));
     } else {
         snprintf(report, sizeof(report),
             "NFSC PS5 Capability Probe\n"
             "Execution: SUCCESS\n"
             "uname: FAILED (%d)\n"
             "Page size: %ld bytes\n"
-            "Direct memory: NOT TESTED",
-            uname_status, page_size);
+            "Direct memory API symbol lookup (read-only):\n"
+            "ReserveVirtualRange: %s\n"
+            "AllocateDirectMemory: %s\n"
+            "MapDirectMemory: %s\n"
+            "Munmap: %s\n"
+            "ReleaseDirectMemory: %s\n"
+            "Mprotect: %s\n"
+            "No memory operations invoked.",
+            uname_status, page_size,
+            symbol_status("sceKernelReserveVirtualRange"),
+            symbol_status("sceKernelAllocateDirectMemory"),
+            symbol_status("sceKernelMapDirectMemory"),
+            symbol_status("sceKernelMunmap"),
+            symbol_status("sceKernelReleaseDirectMemory"),
+            symbol_status("sceKernelMprotect"));
     }
 
     /* The final system toast carries the measured values. */
