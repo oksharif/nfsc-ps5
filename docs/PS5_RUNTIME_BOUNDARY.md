@@ -160,3 +160,10 @@ Added a platform-neutral RAM-window resolver in ps5/memory/nfsc_guest_ram.[ch]. 
 The resolver deliberately caps each result at the next RAM-wrap boundary. Callers must split an access that crosses a boundary and resolve the next guest address again; this avoids accidentally treating wrapped bytes as contiguous host memory.
 
 This is only the address-translation contract. It does not map multiple host virtual views to one backing object and does not prove that the PS5 process can create those aliases. The native backend still needs an experimentally verified shared-backing/map-view primitive, exact-address reservation behavior, and teardown tests. If the PS5 environment refuses aliases, the fallback must be an explicit guest pointer translation strategy; silently allocating independent copies is incorrect because writes through mirrors must be coherent.
+
+
+## 13. Transactional RAM mirror mapping contract
+
+Added nfsc_guest_ram_map.[ch]. It defines a host-neutral lifecycle for the primary RAM view and its mirrors: reserve the full contiguous guest span, create one backing object, map the same backing offset at every exact view address, and tear down in reverse order. Initialization is all-or-cleanup; if cleanup itself fails, state is retained for a later shutdown retry. Host page size is supplied by the backend, and each RAM view must be divisible by it.
+
+The fake-host lifecycle test verifies the expected 29 views for 64 MiB RAM + 28 mirrors, exact view placement, rollback after a failed mirror, and retry after an unmap failure. This is not a real virtual-memory alias test. The PS5 implementation still needs a real shared-backing backend and console validation.
