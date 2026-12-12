@@ -6,7 +6,8 @@ include(CTest)
 add_library(nfsc_guest_memory_contract STATIC
     nfsc_guest_memory.c
     nfsc_guest_memory_host.c
-    nfsc_guest_ram.c\n    nfsc_guest_ram_map.c)
+    nfsc_guest_ram.c
+    nfsc_guest_ram_map.c)
 target_include_directories(nfsc_guest_memory_contract PUBLIC
     "${CMAKE_CURRENT_LIST_DIR}")
 
