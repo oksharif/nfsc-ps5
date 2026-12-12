@@ -136,3 +136,18 @@ The `exec.h` header is a separate executable-memory/JIT interface. It is not a s
 ## 10. Host CI
 
 Added `.github/workflows/guest-memory.yml` on `dev/ps5-port`. It configures the standalone `ps5/memory` CMake project on Ubuntu, builds it, and runs CTest on pushes affecting the memory layer, pull requests, or manual dispatch. This validates portable code only; it does not compile the PS5 target or test the console APIs.
+
+
+## 11. Guest virtual-memory page-state tracking
+
+The host adapter now keeps guest state at Xbox 4 KiB granularity for every page in each reservation:
+
+- reservation ownership and allocation-time protection are retained;
+- commit updates page state and protection only after the host callback succeeds;
+- decommit returns only the selected guest pages to RESERVED and clears their current protection;
+- query coalesces adjacent pages with identical state/protection, returning the reservation base and allocation protection;
+- if a reserve+commit operation fails and the host also refuses rollback, the still-live reservation is retained in the table so it can be queried and explicitly released instead of becoming an untracked host leak.
+
+This is a guest semantic model, not yet a native PS5 memory implementation. The callbacks still receive Xbox guest ranges. A PS5 backend must map these onto host allocation/protection granules without invalidating neighboring guest pages. In particular, on a 16 KiB host protection page, four 4 KiB guest pages can have distinct states/protections; a direct one-to-one host-protect translation is not generally correct. The implementation must either maintain a compatible host mapping strategy or explicitly reject unsupported protection combinations rather than silently weakening isolation.
+
+The reference Carbon runtime's guest_vmem.c also uses one record per 4 KiB guest page, preserves reservation ownership across decommit, and reports the whole aliased RAM interval as already reserved in its query path so a title's own free-space scanner skips it. Our current adapter mirrors the per-page state/ownership portion for explicit extended-VMA reservations; the full Xbox query path and RAM-mirror mapper remain separate tasks.
