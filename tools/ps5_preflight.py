@@ -50,7 +50,7 @@ def main() -> int:
         check_path("Carbon source checkout", args.carbon_root,
                    ("CMakeLists.txt", "src/main.c", "src/recomp_manual.c")),
         check_path("xboxrecomp toolkit", args.toolkit_root,
-                   ("CMakeLists.txt", "include/xbox/xboxrecomp.h")),
+                   ("CMakeLists.txt", "src/platform/xbox_winnt.h", "src/kernel/guest_vmem.c")),
         check_path("locally generated Carbon C (private; do not commit)", args.generated_root,
                    ("recomp_funcs.h",)),
         check_path("PS5 SDK/toolchain root", args.ps5_sdk_root),
