@@ -19,14 +19,19 @@ set(NFSC_XBOXRECOMP_DIR "${NFSC_SOURCE_ROOT}/xboxrecomp" CACHE PATH
 set(NFSC_GEN_DIR "" CACHE PATH
     "Local generated Carbon C directory; never commit this directory")
 
-foreach(required
-    "${NFSC_SOURCE_ROOT}/src/main.c"
-    "${NFSC_SOURCE_ROOT}/src/recomp_manual.c"
-    "${NFSC_XBOXRECOMP_DIR}/CMakeLists.txt")
-    if(NOT EXISTS "${required}")
-        message(FATAL_ERROR "Required Carbon source path does not exist: ${required}")
-    endif()
-endforeach()
+option(NFSC_VALIDATE_CARBON_SOURCES
+    "Require a local Carbon source checkout (disable for standalone probes)" ON)
+
+if(NFSC_VALIDATE_CARBON_SOURCES)
+    foreach(required
+        "${NFSC_SOURCE_ROOT}/src/main.c"
+        "${NFSC_SOURCE_ROOT}/src/recomp_manual.c"
+        "${NFSC_XBOXRECOMP_DIR}/CMakeLists.txt")
+        if(NOT EXISTS "${required}")
+            message(FATAL_ERROR "Required Carbon source path does not exist: ${required}")
+        endif()
+    endforeach()
+endif()
 
 if(NFSC_GEN_DIR AND NOT EXISTS "${NFSC_GEN_DIR}/recomp_funcs.h")
     message(FATAL_ERROR "NFSC_GEN_DIR is set but recomp_funcs.h is missing: ${NFSC_GEN_DIR}")
