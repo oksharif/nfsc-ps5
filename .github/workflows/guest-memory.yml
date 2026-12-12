@@ -1,0 +1,33 @@
+name: Guest memory contract
+
+on:
+  push:
+    branches: [dev/ps5-port]
+    paths:
+      - "ps5/memory/**"
+      - ".github/workflows/guest-memory.yml"
+  pull_request:
+    paths:
+      - "ps5/memory/**"
+      - ".github/workflows/guest-memory.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Build and test portable guest-memory layer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S ps5/memory -B build/memory -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build build/memory --parallel 2
+
+      - name: Run tests
+        run: ctest --test-dir build/memory --output-on-failure
