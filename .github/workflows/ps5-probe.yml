@@ -64,7 +64,13 @@ jobs:
 
       - name: Cross-build probe and native bootstrap objects
         run: |
-          cmake --build build/ps5-probe --target nfsc_ps5_capability_probe nfsc_ps5_native_objects --verbose
+          cmake --build build/ps5-probe --target nfsc_ps5_capability_probe nfsc_ps5_native_objects nfsc_ps5_native_link_smoke --verbose
+          mkdir -p dist
+          cp build/ps5-probe/nfsc_native_link_smoke.elf dist/
+          file dist/nfsc_native_link_smoke.elf
+          readelf -h dist/nfsc_native_link_smoke.elf | grep -q "ELF64"
+          readelf -h dist/nfsc_native_link_smoke.elf | grep -q "DYN"
+          readelf -s dist/nfsc_native_link_smoke.elf | grep -Eq "GLOBAL.*_start$"
           mkdir -p dist/native-objects
           find build/ps5-probe/CMakeFiles/nfsc_ps5_native_objects.dir -type f -name '*.o' -exec cp '{}' dist/native-objects/ ';'
           test "$(find dist/native-objects -type f -name '*.o' | wc -l)" -eq 2
@@ -87,6 +93,7 @@ jobs:
           name: nfsc-ps5-capability-probe-fw1360-elf
           path: |
             dist/nfsc_ps5_capability_probe.elf
+            dist/nfsc_native_link_smoke.elf
             dist/native-objects/*.o
           if-no-files-found: error
           retention-days: 14
