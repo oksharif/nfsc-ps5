@@ -64,3 +64,14 @@ uploaded as artifact **16630497703**. The uploaded file is
 `nfsc_ps5_capability_probe.elf`. This is a cross-build result, not a confirmed
 console execution result. The direct-memory backend remains unimplemented
 pending verified API contracts and hardware measurements.
+## Confirmed hardware result — PS5 firmware 13.60
+
+On 2026-12-12, the user launched `nfsc_ps5_capability_probe.elf` on the target PS5 and supplied a photograph of the resulting system notification. The notification confirms:
+
+- `Execution: SUCCESS`;
+- build target label `FW 13.60` and SDK commit prefix `4122b714c7e7`;
+- `Page size: 16384 bytes` (16 KiB);
+- `Pointer: 8 bytes` (64-bit process);
+- `OS: FreeBSD`, `Release: 0.0-prototype`, `Machine: amd64`.
+
+This is the first confirmed on-console execution result for this project. The 16 KiB page-size observation is measured on the user's actual FW 13.60 console, rather than inferred from another firmware or host CI. It does **not** establish direct-memory API availability, direct-memory allocation behavior, exact-address mapping, shared backing, or alias coherence: the probe explicitly reported `Direct memory: NOT TESTED` and performed no such operations.
