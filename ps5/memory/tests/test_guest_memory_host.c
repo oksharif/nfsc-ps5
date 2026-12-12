@@ -36,9 +36,9 @@ int main(void)
     assert(nfsc_guest_mem_free(&m, 0x100000u, 0x1000u, 0)
            == NFSC_GUEST_MEM_SUCCESS);
     assert(f.decommit_calls == 1);
-    assert(nfsc_guest_mem_free(&m, 0x100000u, 0u, 1)
-           == NFSC_GUEST_MEM_INVALID);
     assert(nfsc_guest_mem_free(&m, 0x100000u, 1u, 1)
+           == NFSC_GUEST_MEM_INVALID); /* Xbox MEM_RELEASE requires size=0 */
+    assert(nfsc_guest_mem_free(&m, 0x100000u, 0u, 1)
            == NFSC_GUEST_MEM_SUCCESS);
     assert(f.release_calls == 1);
 
@@ -49,6 +49,8 @@ int main(void)
 
     assert(nfsc_guest_mem_reserve(&m, 64u*1024u*1024u, 0x1000u, 4u, 0)
            == NFSC_GUEST_MEM_CONFLICT); /* RAM mirror alias */
+    assert(nfsc_guest_mem_reserve(&m, 0x7FFFF000u, 0x2000u, 4u, 0)
+           == NFSC_GUEST_MEM_INVALID); /* outside guest user space */
     puts("guest memory host adapter tests: PASS");
     return 0;
 }
