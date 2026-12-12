@@ -196,7 +196,7 @@ int nfsc_xbox_device_path_map(const char *input,
         return -3;
     digit = *tail++ - '0';
 
-    if (*tail == '\0' || *tail == '/' ) {
+    if (*tail == '\0' || *tail == '/' || *tail == '\\\\') {
         if (*tail == '\0') {
             (void)snprintf(image_name, sizeof(image_name),
                            "Partition%d.img", digit);
