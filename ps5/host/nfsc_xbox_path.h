@@ -15,6 +15,10 @@ int nfsc_xbox_path_parse(const char *input, char *drive_out,
 int nfsc_xbox_path_map(char drive, const char *relative,
                        const char *game_root, const char *save_root,
                        char *host_out, size_t host_capacity);
+/* Map audited \\Device\\CdRom0 and Harddisk0 partition paths. */
+int nfsc_xbox_device_path_map(const char *input,
+                             const char *game_root, const char *save_root,
+                             char *host_out, size_t host_capacity);
 #ifdef __cplusplus
 }
 #endif
