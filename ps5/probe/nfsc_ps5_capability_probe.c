@@ -1,8 +1,9 @@
 /*
- * Read-only PS5 runtime capability probe with on-screen system notification.
+ * Consolidated read-only PS5 capability probe for firmware 13.60.
  *
- * The notification entry point follows the public PayloadSDK hello_world
- * sample. This payload does not allocate direct memory or alter system state.
+ * Reports platform details and symbol visibility in one notification.
+ * It deliberately does not call unverified direct-memory APIs, allocate
+ * memory, reserve address ranges, alter protections, or map/unmap memory.
  */
 #include <stdio.h>
 #include <stddef.h>
@@ -15,7 +16,6 @@
 #ifndef NFSC_PAYLOAD_SDK_COMMIT
 #define NFSC_PAYLOAD_SDK_COMMIT "unknown"
 #endif
-
 #ifndef NFSC_BUILD_TARGET_FIRMWARE
 #define NFSC_BUILD_TARGET_FIRMWARE "13.60"
 #endif
@@ -25,7 +25,6 @@ typedef struct nfsc_notify_request {
     char message[3075];
 } nfsc_notify_request_t;
 
-/* Exported by libkernel; used by the PayloadSDK hello_world sample. */
 int sceKernelSendNotificationRequest(int, nfsc_notify_request_t *, size_t, int);
 
 static int show_notification(const char *message)
@@ -43,89 +42,60 @@ static const char *symbol_status(const char *name)
 
 int main(void)
 {
-    struct utsname system_info;
+    struct utsname u;
     long page_size = -1;
-    int uname_status;
-    size_t direct_memory_size = 0;
-    size_t (*get_direct_memory_size)(void) = NULL;
-    char report[3000];
+    int uname_rc;
+    char report[2400];
 
-    /* Immediate visual proof that the payload entered main(). */
-    (void)show_notification("NFSC Probe: started on PS5");
-
+    (void)show_notification("NFSC Combined Probe: started");
 #ifdef _SC_PAGESIZE
     page_size = sysconf(_SC_PAGESIZE);
 #endif
-    uname_status = uname(&system_info);
+    uname_rc = uname(&u);
 
-    /* Query-only API: no allocation, mapping, or memory modification. */
-    get_direct_memory_size = (size_t (*)(void))dlsym(
-        RTLD_DEFAULT, "sceKernelGetDirectMemorySize");
-    if (get_direct_memory_size != NULL)
-        direct_memory_size = get_direct_memory_size();
-
-    if (uname_status == 0) {
+    if (uname_rc == 0) {
         snprintf(report, sizeof(report),
-            "NFSC PS5 Capability Probe\n"
+            "NFSC PS5 COMBINED PROBE\n"
             "Execution: SUCCESS\n"
-            "Build target: FW %s\n"
-            "SDK: %.12s\n"
-            "Page size: %ld bytes\n"
-            "Pointer: %zu bytes\n"
-            "OS: %.48s\n"
-            "Release: %.48s\n"
-            "Machine: %.32s\n"
-            "Direct memory pool: %s%zu bytes\n"
-            "\nlibkernel symbol lookup (read-only):\n"
+            "Target FW: %s\nSDK: %.12s\n"
+            "Page size: %ld bytes\nPointer: %zu bytes\n"
+            "OS: %.32s / %.32s\nMachine: %.24s\n"
+            "\nDIRECT-MEMORY SYMBOLS (lookup only)\n"
             "ReserveVirtualRange: %s\n"
             "AllocateDirectMemory: %s\n"
             "MapDirectMemory: %s\n"
             "Munmap: %s\n"
             "ReleaseDirectMemory: %s\n"
             "Mprotect: %s\n"
-            "No memory operations invoked.",
-            NFSC_BUILD_TARGET_FIRMWARE,
-            NFSC_PAYLOAD_SDK_COMMIT,
-            page_size,
-            sizeof(void *),
-            system_info.sysname,
-            system_info.release,
-            system_info.machine,
-            get_direct_memory_size ? "" : "UNAVAILABLE / ",
-            direct_memory_size,
+            "GetDirectMemorySize: %s\n"
+            "\nNo memory API was called.\n"
+            "No allocation or mapping was attempted.",
+            NFSC_BUILD_TARGET_FIRMWARE, NFSC_PAYLOAD_SDK_COMMIT,
+            page_size, sizeof(void *), u.sysname, u.release, u.machine,
             symbol_status("sceKernelReserveVirtualRange"),
             symbol_status("sceKernelAllocateDirectMemory"),
             symbol_status("sceKernelMapDirectMemory"),
             symbol_status("sceKernelMunmap"),
             symbol_status("sceKernelReleaseDirectMemory"),
-            symbol_status("sceKernelMprotect"));
+            symbol_status("sceKernelMprotect"),
+            symbol_status("sceKernelGetDirectMemorySize"));
     } else {
         snprintf(report, sizeof(report),
-            "NFSC PS5 Capability Probe\n"
-            "Execution: SUCCESS\n"
-            "uname: FAILED (%d)\n"
-            "Page size: %ld bytes\n"
-            "Direct memory pool: %s%zu bytes\n"
-            "Direct memory API symbol lookup (read-only):\n"
-            "ReserveVirtualRange: %s\n"
-            "AllocateDirectMemory: %s\n"
-            "MapDirectMemory: %s\n"
-            "Munmap: %s\n"
-            "ReleaseDirectMemory: %s\n"
-            "Mprotect: %s\n"
-            "No memory operations invoked.",
-            uname_status, page_size,
-            get_direct_memory_size ? "" : "UNAVAILABLE / ",
-            direct_memory_size,
+            "NFSC PS5 COMBINED PROBE\nExecution: SUCCESS\n"
+            "uname failed: %d\nPage size: %ld\n"
+            "Pointer: %zu bytes\n"
+            "Reserve: %s  Allocate: %s\nMap: %s  Munmap: %s\n"
+            "Release: %s  Mprotect: %s\nGetSize: %s\n"
+            "Lookup only; no memory operation called.",
+            uname_rc, page_size, sizeof(void *),
             symbol_status("sceKernelReserveVirtualRange"),
             symbol_status("sceKernelAllocateDirectMemory"),
             symbol_status("sceKernelMapDirectMemory"),
             symbol_status("sceKernelMunmap"),
             symbol_status("sceKernelReleaseDirectMemory"),
-            symbol_status("sceKernelMprotect"));
+            symbol_status("sceKernelMprotect"),
+            symbol_status("sceKernelGetDirectMemorySize"));
     }
-
-    /* The final system toast carries the measured values. */
     (void)show_notification(report);
-    return (page_size > 0 && uname_status == 0) ? 0 : 1;
+    return (page_size > 0 && uname_rc == 0) ? 0 : 1;
 }
