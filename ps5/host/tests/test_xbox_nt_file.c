@@ -18,6 +18,31 @@ int main(void)
     nfsc_xbox_file_position_information position;
     nfsc_xbox_file_end_of_file_information eof;
     nfsc_xbox_file_fs_size_information volume;
+    {
+        nfsc_xbox_abi_io_status_block guest_ios;
+        nfsc_xbox_abi_file_basic_information guest_basic;
+        nfsc_xbox_abi_file_standard_information guest_standard;
+        nfsc_xbox_abi_file_network_open_information guest_network;
+        nfsc_xbox_abi_file_fs_size_information guest_volume;
+        nfsc_xbox_io_status_block host_ios={NFSC_STATUS_SUCCESS, UINT64_C(0x12345678)};
+        memset(&basic,0,sizeof(basic)); basic.creation_time=1234; basic.file_attributes=NFSC_FILE_ATTRIBUTE_ARCHIVE;
+        memset(&standard,0,sizeof(standard)); standard.end_of_file=9876; standard.number_of_links=1;
+        memset(&network,0,sizeof(network)); network.end_of_file=9876; network.file_attributes=NFSC_FILE_ATTRIBUTE_NORMAL;
+        memset(&volume,0,sizeof(volume)); volume.total_allocation_units=100; volume.available_allocation_units=50;
+        volume.sectors_per_allocation_unit=32; volume.bytes_per_sector=512;
+        assert(nfsc_xbox_abi_write_iosb(&guest_ios,&host_ios)==0);
+        assert(guest_ios.status_or_pointer==NFSC_STATUS_SUCCESS && guest_ios.information==UINT32_C(0x12345678));
+        assert(nfsc_xbox_abi_file_basic_from_host(&guest_basic,&basic)==0);
+        assert(guest_basic.creation_time==1234 && guest_basic.file_attributes==NFSC_FILE_ATTRIBUTE_ARCHIVE);
+        assert(nfsc_xbox_abi_file_standard_from_host(&guest_standard,&standard)==0);
+        assert(guest_standard.end_of_file==9876 && guest_standard.number_of_links==1);
+        assert(nfsc_xbox_abi_file_network_open_from_host(&guest_network,&network)==0);
+        assert(guest_network.end_of_file==9876 && guest_network.file_attributes==NFSC_FILE_ATTRIBUTE_NORMAL);
+        assert(nfsc_xbox_abi_file_fs_size_from_host(&guest_volume,&volume)==0);
+        assert(guest_volume.sectors_per_allocation_unit==32 && guest_volume.bytes_per_sector==512);
+        host_ios.information=UINT64_C(0x100000000);
+        assert(nfsc_xbox_abi_write_iosb(&guest_ios,&host_ios)==-EOVERFLOW);
+    }
     assert(mkdtemp(base)!=NULL);
     snprintf(game,sizeof(game),"%s/game",base); snprintf(save,sizeof(save),"%s/save",base);
     assert(mkdir(game,0700)==0); assert(mkdir(save,0700)==0);
