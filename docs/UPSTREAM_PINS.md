@@ -6,12 +6,12 @@ This file records immutable upstream revisions inspected for the Carbon → nati
 
 ## Pinned source revisions
 
-| Role | Repository | Commit | Commit date | Tree |
-|---|---|---|---|---|
-| Carbon Xbox static recompilation | https://github.com/antoxa2584x/nfsc-sw | `655ec76ccec0756a00ee017b099f89461f496f82` | 2026-10-18 | `655ec76ccec0756a00ee017b099f89461f496f82` |
-| Native PS5 architecture reference | https://github.com/bystritskiy/reUndr2-ps5 | `2123ffcf960b9ca02049d12ccd15653658f211be` | 2026-11-13 | `2123ffcf960b9ca02049d12ccd15653658f211be` |
+| Role | Repository | Immutable commit | Commit date |
+|---|---|---|---|
+| Carbon Xbox static recompilation | https://github.com/antoxa2584x/nfsc-sw | `655ec76ccec0756a00ee017b099f89461f496f82` | 2026-10-18 |
+| Native PS5 architecture reference | https://github.com/bystritskiy/reUndr2-ps5 | `2123ffcf960b9ca02049d12ccd15653658f211be` | 2026-11-13 |
 
-The commit and tree identifiers above are immutable. Re-check upstream before using newer revisions.
+The commit identifiers above are immutable. Re-check upstream before using newer revisions.
 
 ## Carbon identity evidence
 
