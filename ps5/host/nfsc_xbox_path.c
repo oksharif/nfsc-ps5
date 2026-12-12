@@ -50,8 +50,9 @@ int nfsc_xbox_path_parse(const char *input,
 
         if (used && used + 1 >= relative_capacity)
             return -2;
-        if (used)
+        if (used) {
             relative_out[used++] = '/';
+        }
         if (length >= relative_capacity - used)
             return -2;
         memcpy(relative_out + used, start, length);
