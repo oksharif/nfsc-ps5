@@ -58,6 +58,8 @@ int main(void)
     assert(st==NFSC_STATUS_SUCCESS && io.information==NFSC_IO_CREATED);
     st=nfsc_xbox_nt_write_file(&fs,h,"OK",2,NULL,&io);
     assert(st==NFSC_STATUS_SUCCESS && io.information==2);
+    st=nfsc_xbox_nt_flush_buffers_file(&fs,h,&io);
+    assert(st==NFSC_STATUS_SUCCESS && io.information==0);
     assert(nfsc_xbox_nt_close(&fs,h)==NFSC_STATUS_SUCCESS);
     st=nfsc_xbox_nt_create_file(&fs,&h,"D:\\new.bin",NFSC_GENERIC_WRITE,NFSC_FILE_CREATE,0600,&io);
     assert(st==NFSC_STATUS_OBJECT_NAME_COLLISION);
