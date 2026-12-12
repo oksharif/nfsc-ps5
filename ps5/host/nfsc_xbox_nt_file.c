@@ -190,6 +190,17 @@ nfsc_ntstatus nfsc_xbox_nt_set_information_file(nfsc_xbox_fs *fs,
     set_iosb(iosb,NFSC_STATUS_SUCCESS,needed);
     return NFSC_STATUS_SUCCESS;
 }
+nfsc_ntstatus nfsc_xbox_nt_flush_buffers_file(nfsc_xbox_fs *fs, nfsc_xbox_handle h,
+    nfsc_xbox_io_status_block *iosb)
+{
+    int rc;
+    nfsc_ntstatus status;
+    if (!fs || !iosb) { set_iosb(iosb,NFSC_STATUS_INVALID_PARAMETER,0); return NFSC_STATUS_INVALID_PARAMETER; }
+    rc=nfsc_xbox_fs_flush(fs,h);
+    if (rc<0) { status=fail_errno(rc); set_iosb(iosb,status,0); return status; }
+    set_iosb(iosb,NFSC_STATUS_SUCCESS,0);
+    return NFSC_STATUS_SUCCESS;
+}
 nfsc_ntstatus nfsc_xbox_nt_close(nfsc_xbox_fs *fs,nfsc_xbox_handle h)
 {
     int rc;
