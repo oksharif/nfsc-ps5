@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - "ps5/probe/**"
+      - "ps5/app/**"
       - "ps5/CMakeLists.txt"
       - "ps5/cmake/ps5.cmake"
       - ".github/workflows/ps5-probe.yml"
@@ -64,6 +65,13 @@ jobs:
       - name: Cross-build probe and native bootstrap objects
         run: |
           cmake --build build/ps5-probe --target nfsc_ps5_capability_probe nfsc_ps5_native_objects --verbose
+          mkdir -p dist/native-objects
+          find build/ps5-probe/CMakeFiles/nfsc_ps5_native_objects.dir -type f -name '*.o' -exec cp '{}' dist/native-objects/ ';'
+          test "$(find dist/native-objects -type f -name '*.o' | wc -l)" -eq 2
+          for object in dist/native-objects/*.o; do
+            file "$object"
+            readelf -h "$object" | grep -q "ELF64"
+          done
 
       - name: Verify and stage .elf
         run: |
@@ -77,6 +85,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nfsc-ps5-capability-probe-fw1360-elf
-          path: dist/nfsc_ps5_capability_probe.elf
+          path: |
+            dist/nfsc_ps5_capability_probe.elf
+            dist/native-objects/*.o
           if-no-files-found: error
           retention-days: 14
