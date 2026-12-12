@@ -105,3 +105,20 @@ The reference platform layer identifies itself as GPL-3.0-or-later. It is not be
 - PS5 runtime capability probe: not implemented.
 - Console alias-coherence test: not run.
 - Final PS5 title/package build: not available yet.
+
+## Read-only export discovery probe
+
+The follow-up capability probe now performs a read-only dynamic symbol lookup for
+these candidate libkernel exports: `sceKernelReserveVirtualRange`,
+`sceKernelAllocateDirectMemory`, `sceKernelMapDirectMemory`,
+`sceKernelMunmap`, `sceKernelReleaseDirectMemory`, and
+`sceKernelMprotect`. It uses `dlsym(RTLD_DEFAULT, ...)` and reports each
+symbol as FOUND or MISSING in the PS5 system notification.
+
+This checks whether the names resolve in the payload's current global dynamic
+symbol scope. It does not prove that the functions are callable from a native
+title process, validate their prototypes/flags, establish permissions, or
+prove that any operation succeeds. The probe invokes none of these functions
+and makes no memory changes. A missing result may mean the export is not
+present in the current global scope; it is not by itself proof that no
+alternate module handle or API path exists.
