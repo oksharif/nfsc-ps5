@@ -122,3 +122,25 @@ prove that any operation succeeds. The probe invokes none of these functions
 and makes no memory changes. A missing result may mean the export is not
 present in the current global scope; it is not by itself proof that no
 alternate module handle or API path exists.
+
+## Confirmed FW 13.60 symbol discovery result
+
+On 2026-12-12, the user ran the read-only export-discovery ELF on the target
+PS5 (FW 13.60) and supplied a photograph of the notification. All six queried
+names resolved through `dlsym(RTLD_DEFAULT, ...)`:
+
+- `sceKernelReserveVirtualRange`: FOUND
+- `sceKernelAllocateDirectMemory`: FOUND
+- `sceKernelMapDirectMemory`: FOUND
+- `sceKernelMunmap`: FOUND
+- `sceKernelReleaseDirectMemory`: FOUND
+- `sceKernelMprotect`: FOUND
+
+This confirms symbol visibility in this payload process on the tested console.
+It does not establish ABI/prototype correctness, permissions, successful calls,
+or availability in a native-title process. No memory operation was invoked.
+
+Next non-mutating check: resolve and call only the documented zero-argument
+direct-memory-size query (if its symbol resolves), report the returned pool
+size, and continue to avoid allocation/mapping until the API contract and
+firmware-specific behavior are sufficiently established.
