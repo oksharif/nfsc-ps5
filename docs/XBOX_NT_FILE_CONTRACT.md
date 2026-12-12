@@ -4,6 +4,17 @@ This clean-room layer provides a deliberately narrow, synchronous NT-shaped
 file API over the rooted POSIX filesystem adapter. It is not a binary-compatible
 Xbox kernel ABI and does not import reference runtime implementation code.
 
+The separate `nfsc_xbox_abi.h` declarations and `nfsc_xbox_abi.c`
+converters define the guest-facing 32-bit layouts independently from the host
+adapter structures. In particular, Xbox `IO_STATUS_BLOCK` is 8 bytes
+(status/pointer plus 32-bit information), while the host adapter IOSB is 16
+bytes. Guest code must use the explicit conversion functions; it must never
+cast a host IOSB or host information structure directly into guest memory.
+Compile-time layout assertions and host tests guard the currently modeled
+Xbox x86 structure sizes. This is a conversion boundary, not yet a complete
+guest virtual-memory bridge or a claim that every XDK packing variant has
+been validated on console.
+
 ## Implemented operations
 
 - `NtCreateFile`-shaped create/open bridge for regular files and six create
