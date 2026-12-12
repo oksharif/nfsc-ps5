@@ -85,10 +85,33 @@ Keep dependencies flowing from the game/runtime toward narrow host interfaces. D
 5. Initially build only portable host-independent unit tests and the smallest runtime subset.
 6. Add PS5 memory, input, audio and Vulkan bridges one at a time, with compile/link evidence per layer.
 
-## 7. Current status
+## 7. Guest-memory adapter contract
+
+The portable layer in `ps5/memory/` now separates Xbox guest-address rules from the eventual PS5 host mapping calls:
+
+- `nfsc_guest_memory.c` normalizes guest reservations/commits with checked arithmetic.
+- `nfsc_guest_memory_host.c` tracks extended guest reservations and delegates reserve, commit, decommit and release to four SDK-neutral host callbacks.
+- The host adapter rejects low physical-RAM addresses and any request intersecting the RAM mirror alias window. Those addresses belong to the Xbox RAM mapper, not this extended-VM allocator.
+- `MEM_RELEASE` follows the Xbox contract: exact reservation base and zero size. A failed initial commit attempts to release the just-created host reservation.
+
+The callbacks are intentionally not implemented with guessed PS5 APIs. The next step is to map them to the exact public PayloadSDK / PS5 memory primitives after verifying their signatures, page granularity and fixed-address guarantees. Xbox guest 4 KiB pages must not be assumed to match the PS5 host page size (the current audit flags 16 KiB as a host-side concern).
+
+A standalone CMake project is provided at `ps5/memory/CMakeLists.txt` so the portable contract and fake-host tests can be built without configuring the PS5 SDK project:
+
+```sh
+cmake -S ps5/memory -B build/memory
+cmake --build build/memory
+ctest --test-dir build/memory --output-on-failure
+```
+
+These commands are documented but have not yet been run in this environment. The fake host validates lifecycle/rollback logic; it does not prove that PS5 fixed mappings or page protection work.
+
+## 8. Current status
 
 - Source review: completed for the files and paths listed above.
 - File reuse decision: architecture patterns only; no wholesale NFSU2 source copy.
-- PS5 CMake integration: not implemented yet.
+- Portable guest-memory contract and callback adapter: implemented; host tests authored.
+- PS5 host callback implementation: not implemented; exact SDK API audit required.
+- PS5 CMake integration: configuration skeleton only.
 - Build/configure/link: not run.
 - Console test: not run.
