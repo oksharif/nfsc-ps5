@@ -1,6 +1,7 @@
 #ifndef NFSC_XBOX_NT_FILE_H
 #define NFSC_XBOX_NT_FILE_H
 #include <stdint.h>
+#include "nfsc_xbox_fs.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -25,11 +26,30 @@ enum { NFSC_FILE_SUPERSEDE=0, NFSC_FILE_OPEN=1, NFSC_FILE_CREATE=2,
 #define NFSC_FILE_READ_DATA     UINT32_C(0x00000001)
 #define NFSC_FILE_WRITE_DATA    UINT32_C(0x00000002)
 #define NFSC_FILE_APPEND_DATA   UINT32_C(0x00000004)
+#define NFSC_FILE_ATTRIBUTE_NORMAL UINT32_C(0x00000080)
+#define NFSC_IO_OPENED  UINT64_C(1)
+#define NFSC_IO_CREATED UINT64_C(2)
+#define NFSC_IO_OVERWRITTEN UINT64_C(3)
+typedef struct nfsc_xbox_io_status_block {
+    nfsc_ntstatus status;
+    uint64_t information;
+} nfsc_xbox_io_status_block;
 struct nfsc_xbox_create_plan { int host_flags; int host_mode; };
-/* Synchronous regular-file subset only; returns 0 or negative errno. */
 int nfsc_xbox_create_plan(uint32_t desired_access, uint32_t disposition,
                           uint32_t host_mode, struct nfsc_xbox_create_plan *plan);
 nfsc_ntstatus nfsc_ntstatus_from_errno(int error_number);
+/* Synchronous, regular-file-only NT-shaped bridge. A NULL offset uses the
+ * handle's current file position; a nonnegative offset performs positional I/O. */
+nfsc_ntstatus nfsc_xbox_nt_create_file(nfsc_xbox_fs *fs, nfsc_xbox_handle *out,
+    const char *xbox_path, uint32_t desired_access, uint32_t disposition,
+    uint32_t mode, nfsc_xbox_io_status_block *iosb);
+nfsc_ntstatus nfsc_xbox_nt_read_file(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+    void *buffer, uint32_t length, const int64_t *offset,
+    nfsc_xbox_io_status_block *iosb);
+nfsc_ntstatus nfsc_xbox_nt_write_file(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+    const void *buffer, uint32_t length, const int64_t *offset,
+    nfsc_xbox_io_status_block *iosb);
+nfsc_ntstatus nfsc_xbox_nt_close(nfsc_xbox_fs *fs, nfsc_xbox_handle handle);
 #ifdef __cplusplus
 }
 #endif
