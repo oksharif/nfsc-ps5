@@ -98,3 +98,5 @@ message(STATUS "Configuration skeleton only; no PS5 executable target is availab
 # Re-run the SDK-backed probe workflow after CI path corrections.
 
 # CI runner image provides the pinned PS5 SDK build dependencies.
+
+# Revalidate the Ninja generator command after CI correction.
