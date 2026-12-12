@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.16)
+project(nfsc_xbox_path_contract C)
+
+add_library(nfsc_xbox_path STATIC nfsc_xbox_path.c)
+target_include_directories(nfsc_xbox_path PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(nfsc_xbox_path PUBLIC c_std_11)
+if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(nfsc_xbox_path PRIVATE -Wall -Wextra -Werror -Wpedantic)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(nfsc_xbox_path_tests tests/test_xbox_path.c)
+    target_link_libraries(nfsc_xbox_path_tests PRIVATE nfsc_xbox_path)
+    add_test(NAME nfsc_xbox_path_contract COMMAND nfsc_xbox_path_tests)
+endif()
