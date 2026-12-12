@@ -38,6 +38,12 @@ The same Carbon commit still contains inherited NFSU2 naming in several places:
 
 Therefore, do not infer Carbon identity from CMake project names or runtime variable prefixes. Do not blindly carry NFSU2 title constants, default paths, save paths, boot text or UI into a PS5 target. The Carbon-specific source and generated-code contract must be used.
 
+## PS5 target firmware and SDK baseline
+
+The user's target console firmware is 13.60. The official `ps5-payload-dev/sdk` release notes state that v0.42 added 13.60 firmware support; v0.50 was the latest release inspected on 2026-12-12. Use v0.50 or a later compatible release for development. This SDK baseline does not prove availability or semantics of the direct-memory functions required by the RAM mirror backend; those remain subject to target-console probing.
+
+SDK releases: https://github.com/ps5-payload-dev/sdk/releases
+
 ## PS5 reference revision and dependencies
 
 The pinned PS5 reference has already moved its recompilation/runtime into `recomp/`; its `ps5/CMakeLists.txt` builds separate runtime, game, host, port UI and native-start targets. Its `ps5/dependencies.json` pins SDL3, PS5_Mesa, PS5_Vulkan, PS5_PayloadSDK, glslang, SPIRV-Tools, SPIRV-Headers and dav1d to exact revisions.
