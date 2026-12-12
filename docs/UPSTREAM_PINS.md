@@ -10,8 +10,9 @@ This file records immutable upstream revisions inspected for the Carbon → nati
 |---|---|---|---|
 | Carbon Xbox static recompilation | https://github.com/antoxa2584x/nfsc-sw | `655ec76ccec0756a00ee017b099f89461f496f82` | 2026-10-18 |
 | Native PS5 architecture reference | https://github.com/bystritskiy/reUndr2-ps5 | `2123ffcf960b9ca02049d12ccd15653658f211be` | 2026-11-13 |
+| PS5 target SDK baseline | https://github.com/ps5-payload-dev/sdk | `4122b714c7e7a9449d403812b9d640bf7a55af3f` (v0.50) | 2026-11-19 |
 
-The commit identifiers above are immutable. Re-check upstream before using newer revisions.
+The commit identifiers above are immutable. Re-check upstream before using newer revisions. PayloadSDK v0.42 (`4eb701204fc3f8d31e84cf8ca272974e2be9c867`) first added firmware 13.60 support; v0.50 is pinned as the current development baseline.
 
 ## Carbon identity evidence
 
