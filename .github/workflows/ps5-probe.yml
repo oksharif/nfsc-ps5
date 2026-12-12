@@ -5,6 +5,7 @@ on:
     branches: [dev/ps5-port]
     paths:
       - "ps5/probe/**"
+      - "ps5/app/**"
       - "ps5/CMakeLists.txt"
       - "ps5/cmake/ps5.cmake"
       - ".github/workflows/ps5-probe.yml"
