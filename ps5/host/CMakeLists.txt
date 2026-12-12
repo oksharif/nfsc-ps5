@@ -10,6 +10,7 @@ endif()
 
 add_library(nfsc_xbox_nt_file STATIC nfsc_xbox_nt_file.c)
 target_include_directories(nfsc_xbox_nt_file PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(nfsc_xbox_nt_file PUBLIC nfsc_xbox_fs)
 target_compile_features(nfsc_xbox_nt_file PUBLIC c_std_11)
 if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(nfsc_xbox_nt_file PRIVATE -Wall -Wextra -Werror -Wpedantic)
