@@ -2,7 +2,7 @@
 
 ## Current scope
 
-The PS5 CMake files provide the toolchain skeleton and a read-only firmware capability probe. The probe now cross-builds successfully to a PS5-targeted ELF with PayloadSDK v0.50. The Carbon game/runtime source selection, PS5 host adapters, runnable game executable, SELF and installable PKG are still not implemented.
+The PS5 CMake files provide the toolchain skeleton and a read-only firmware capability probe. The probe now cross-builds successfully to a PS5-targeted ELF with PayloadSDK v0.50. The Carbon game/runtime source selection, PS5 host adapters, runnable game executable and SELF are still not implemented. A separate strict folder/ZIP staging utility exists, but it requires a real already-linked native eboot.bin and matching libc.prx.
 
 ## Prerequisites
 
@@ -45,7 +45,8 @@ The current target console runs PS5 system software 13.60. Use a PayloadSDK rele
 
 - It does not compile Carbon game code or Xbox runtime sources.
 - It does not link PS5 host services or a Vulkan renderer.
-- It does not build the Carbon game executable, SELF or installable PKG.
+- It does not build the Carbon game executable or SELF.\n- It does not produce a launchable ZIP yet: the staging tool is packaging infrastructure only and requires a real signed eboot.bin, matching libc.prx, project-owned icon, README and license notices.
 - It does not test on PS5 hardware.
 
 A dedicated GitHub Actions workflow (run `48987997846`) downloaded the pinned v0.50 SDK release, verified its SHA-256, cross-built the read-only capability probe, verified its ELF64 format, and uploaded artifact `nfsc-ps5-capability-probe-fw1360`. This validates the cross-build only; it does not test the executable on console.
+\n## Homebrew folder and ZIP staging\n\n`tools/package_native.py` stages a top-level `PPSAxxxxx/` app folder and a matching ZIP from already-built inputs. It validates title/content ID consistency, writes `sce_sys/param.json`, copies `eboot.bin`, `sce_module/libc.prx`, the app icon and notices, and verifies the ZIP inventory. It deliberately does not compile or sign the executable and never includes game data. The title ID is not yet assigned; do not install a test package until the native executable and unique title metadata are ready.\n\nThe staging tool's Python 3.12 CI run `49011903460` passed syntax validation and both package tests. These tests use dummy files and prove only the folder/ZIP tool's behavior, not PS5 binary validity.\n
