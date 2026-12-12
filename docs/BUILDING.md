@@ -2,7 +2,7 @@
 
 ## Current scope
 
-The PS5 CMake files currently provide a toolchain and a configuration skeleton only. They do not produce a runnable ELF, SELF, PKG or installable PS5 package. The game/runtime source selection and PS5 host adapters are still being implemented.
+The PS5 CMake files provide the toolchain skeleton and a read-only firmware capability probe. The probe now cross-builds successfully to a PS5-targeted ELF with PayloadSDK v0.50. The Carbon game/runtime source selection, PS5 host adapters, runnable game executable, SELF and installable PKG are still not implemented.
 
 ## Prerequisites
 
@@ -45,7 +45,7 @@ The current target console runs PS5 system software 13.60. Use a PayloadSDK rele
 
 - It does not compile Carbon game code or Xbox runtime sources.
 - It does not link PS5 host services or a Vulkan renderer.
-- It does not build a native PS5 executable or package.
+- It does not build the Carbon game executable, SELF or installable PKG.
 - It does not test on PS5 hardware.
 
-A dedicated GitHub Actions workflow downloads the pinned v0.50 SDK release, verifies its SHA-256, cross-builds the read-only capability probe, and uploads the ELF artifact. This validates the cross-build only; it does not test the executable on console.
+A dedicated GitHub Actions workflow (run `48987997846`) downloaded the pinned v0.50 SDK release, verified its SHA-256, cross-built the read-only capability probe, verified its ELF64 format, and uploaded artifact `nfsc-ps5-capability-probe-fw1360`. This validates the cross-build only; it does not test the executable on console.
