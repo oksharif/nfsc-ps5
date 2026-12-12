@@ -20,11 +20,19 @@ Xbox kernel ABI and does not import reference runtime implementation code.
   - `FilePositionInformation` (class 14): current byte offset.
   - `FileNetworkOpenInformation` (class 34): timestamps, EOF, rounded allocation size,
     and attributes for path/metadata probes.
+- `NtQueryVolumeInformationFile` supports:
+  - `FileFsSizeInformation` (class 3): reports total and available allocation
+    units derived from the backing filesystem capacity of the already-open
+    handle, while exposing Xbox FATX geometry as 32 sectors per allocation
+    unit × 512 bytes per sector (16 KiB per cluster). Capacity is rounded down
+    to whole 16 KiB units; it does not claim the host filesystem itself uses
+    FATX or has FATX on-disk geometry.
+
 - `NtSetInformationFile` supports:
   - `FilePositionInformation` (class 14): seek to a nonnegative byte offset.
   - `FileEndOfFileInformation` (class 20): truncate/extend to a nonnegative size.
 
-Unsupported information classes return `STATUS_NOT_IMPLEMENTED`. Short buffers
+For volume queries, the filesystem capacity is obtained with `fstatvfs` on the validated open handle, so game and save handles report the capacity of their respective backing mounts. Unsupported information classes return `STATUS_NOT_IMPLEMENTED`. Short buffers
 return `STATUS_INFO_LENGTH_MISMATCH`; IOSB information is the number of bytes
 returned or consumed for information queries/sets.
 
