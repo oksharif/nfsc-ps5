@@ -13,8 +13,8 @@ int main(void)
 {
     char temp[] = "/tmp/nfsc-fs-test-XXXXXX";
     char game[512], save[512], xbox_file[128], data[16] = {0};
-    char outside[512], linkpath[512], title_dir[600], title_file[600];
-    nfsc_xbox_fs fs;
+    char outside[512], linkpath[512], title_dir[600], title_file[640];
+    nfsc_xbox_fs fs, badfs;
     struct stat st;
     nfsc_xbox_handle h, stale;
     ssize_t count;
@@ -53,7 +53,7 @@ int main(void)
 
     assert(nfsc_xbox_fs_open(&fs, "D:\\..\\escape", O_RDONLY, 0) == -EINVAL);
     assert(nfsc_xbox_fs_open(&fs, "Q:\\unknown", O_RDONLY, 0) == -ENODEV);
-    assert(nfsc_xbox_fs_init(&fs, "relative", save) == -EINVAL);
+    assert(nfsc_xbox_fs_init(&badfs, "relative", save) == -EINVAL);
 
     snprintf(title_dir, sizeof(title_dir), "%s/TitleData", save);
     snprintf(title_file, sizeof(title_file), "%s/profile.bin", title_dir);
