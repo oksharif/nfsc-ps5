@@ -72,6 +72,7 @@ int main(void)
     void *mapped = NULL;
     int alloc_rc = -9999, map_rc = -9999, unmap_rc = -9999, release_rc = -9999;
     int pattern_ok = 0;
+    int map_ok = 0;
     int cleanup_ok = 0;
     char report[2600];
 
@@ -124,6 +125,7 @@ int main(void)
     /* PROT_READ | PROT_WRITE; flags 0 lets the kernel choose the VA. */
     map_rc = map(&mapped, NFSC_TEST_BYTES, 3, 0, physical, NFSC_TEST_ALIGNMENT);
     if (map_rc == 0 && mapped != NULL) {
+        map_ok = 1;
         volatile uint64_t *words = (volatile uint64_t *)mapped;
         words[0] = NFSC_TEST_PATTERN;
         words[1] = ~NFSC_TEST_PATTERN;
@@ -160,7 +162,7 @@ int main(void)
         u.sysname, u.machine, sysconf(_SC_PAGESIZE), sizeof(void *),
         (unsigned long long)direct_size,
         alloc_rc == 0 ? "OK" : "FAIL", alloc_rc, (unsigned)alloc_rc,
-        map_rc == 0 && mapped != NULL ? "OK" : (map_rc == 0 ? "NULL" : "FAIL"),
+        map_ok ? "OK" : (map_rc == 0 ? "NULL" : "FAIL"),
         map_rc, (unsigned)map_rc,
         pattern_ok ? "PASS" : "NOT VERIFIED",
         unmap_rc == 0 ? "OK" : (map_rc == 0 ? "FAIL/NOT RUN" : "NOT RUN"),
