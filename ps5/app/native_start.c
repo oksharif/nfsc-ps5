@@ -32,7 +32,7 @@ void _init(void)
 
 void _fini(void)
 {
-    for (nfsc_init_fn *p = __fini_array_end; p > __init_array_start;)
+    for (nfsc_init_fn *p = __fini_array_end; p > __fini_array_start;)
         (*--p)();
 }
 
