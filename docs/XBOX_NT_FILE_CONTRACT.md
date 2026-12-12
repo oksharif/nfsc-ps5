@@ -1,27 +1,43 @@
 # Xbox NT file contract (host adapter boundary)
 
-This clean-room layer defines a narrow policy bridge between Xbox NT-style
-file operations and the rooted POSIX filesystem adapter. It does not import
-reference runtime implementation code and is not yet a callable kernel ABI.
+This clean-room layer provides a deliberately narrow, synchronous NT-shaped
+file API over the rooted POSIX filesystem adapter. It is not a binary-compatible
+Xbox kernel ABI and does not import reference runtime implementation code.
 
-## Implemented policy
-- Maps all six NT create dispositions to POSIX open flags for regular files.
-- Maps generic read/write/all, file read/write data and append-data access.
-- Maps a selected errno subset to NTSTATUS values.
-- Restricts host creation mode to permission bits (0777).
+## Implemented operations
+
+- `NtCreateFile`-shaped create/open bridge for regular files and six create
+  dispositions, with IOSB-style status/information reporting.
+- `NtReadFile` and `NtWriteFile`, using current-position or explicit-offset I/O.
+- `NtClose` with stale-handle rejection.
+- `NtQueryInformationFile` supports:
+  - `FileBasicInformation` (class 4): timestamps and readonly/directory/normal
+    attributes. Creation time is zero because portable POSIX stat has no
+    portable birth-time field; timestamps have one-second precision here.
+  - `FileStandardInformation` (class 5): allocation size, EOF, link count,
+    delete-pending (always false), and directory flag.
+  - `FilePositionInformation` (class 14): current byte offset.
+- `NtSetInformationFile` supports:
+  - `FilePositionInformation` (class 14): seek to a nonnegative byte offset.
+  - `FileEndOfFileInformation` (class 20): truncate/extend to a nonnegative size.
+
+Unsupported information classes return `STATUS_NOT_IMPLEMENTED`. Short buffers
+return `STATUS_INFO_LENGTH_MISMATCH`; IOSB information is the number of bytes
+returned or consumed for information queries/sets.
 
 ## Deliberate limitations
-This is not yet a callable NtCreateFile/NtReadFile ABI shim. It does not
-interpret OBJECT_ATTRIBUTES, root-directory-relative names, share-access
-conflicts, file attributes, directory-only opens, events/APCs, asynchronous
-completion, IO_STATUS_BLOCK, file information classes, volume geometry,
-or delete-pending semantics. ENOENT alone cannot distinguish a missing leaf
-from a missing parent. FILE_SUPERSEDE is approximated as create-or-truncate
-and does not preserve NT replacement metadata semantics.
 
-The existing nfsc_xbox_fs remains the filesystem authority: paths must pass
-its rooted resolver and symlink-safe traversal. Never pass an untrusted
-translated host path directly to POSIX syscalls.
+This is an adapter contract, not the exact Xbox XDK ABI. Structure layout and
+class numbering must still be verified against the target XDK headers before
+wiring game imports. Share-access arbitration, OBJECT_ATTRIBUTES, root-relative
+names, asynchronous I/O, events/APCs, directory enumeration, rename/link,
+delete-pending, allocation reservation, and setting basic timestamps/attributes
+are not implemented. FileStandardInformation allocation size is reported from
+POSIX allocated blocks (512-byte units), not guaranteed to match Xbox volume
+allocation semantics. FileBasicInformation creation time is unavailable and
+reported as zero.
 
-Host tests validate mapping policy only; console ABI compatibility and FW
-13.60 syscall availability remain unproven.
+The filesystem authority remains `nfsc_xbox_fs`: all paths must pass its rooted
+resolver and symlink-safe traversal. Never pass an untrusted translated host
+path directly to POSIX syscalls. Host tests validate this adapter only; console
+ABI compatibility and FW 13.60 syscall availability remain unproven.
