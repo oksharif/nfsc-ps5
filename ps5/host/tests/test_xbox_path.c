@@ -18,6 +18,13 @@ static void expect_map(char drive, const char *relative, const char *expected)
                               "/app/saves", actual, sizeof(actual)) == 0);
     assert(strcmp(actual, expected) == 0);
 }
+static void expect_device(const char *input, const char *expected)
+{
+    char actual[256];
+    assert(nfsc_xbox_device_path_map(input, "/app/game", "/app/saves",
+                                     actual, sizeof(actual)) == 0);
+    assert(strcmp(actual, expected) == 0);
+}
 int main(void)
 {
     char drive = 0, path[8], mapped[8];
@@ -34,6 +41,17 @@ int main(void)
     expect_map('U', "save.dat", "/app/saves/UserData/save.dat");
     expect_map('Z', "tmp.bin", "/app/saves/Cache/tmp.bin");
 
+    expect_device("\\Device\\CdRom0\\cars\\track.bin",
+                  "/app/game/cars/track.bin");
+    expect_device("\\Device\\Harddisk0\\Partition1\\cars\\track.bin",
+                  "/app/game/cars/track.bin");
+    expect_device("\\Device\\Harddisk0\\Partition2\\default.xip",
+                  "/app/game/default.xip");
+    expect_device("\\Device\\Harddisk0\\Partition4\\temp.bin",
+                  "/app/saves/Cache/temp.bin");
+    expect_device("\\Device\\Harddisk0\\Partition0",
+                  "/app/saves/Partition0.img");
+
     assert(nfsc_xbox_path_parse("../escape", &drive, path, sizeof(path)) == -1);
     assert(nfsc_xbox_path_parse("D:relative.dat", &drive, path, sizeof(path)) == -1);
     assert(nfsc_xbox_path_parse("D:\\cars\\..\\secret", &drive, path, sizeof(path)) == -1);
@@ -43,6 +61,10 @@ int main(void)
     assert(nfsc_xbox_path_map('E', "x", "/game", "/save", mapped, sizeof(mapped)) == -3);
     assert(nfsc_xbox_path_map('D', "../escape", "/game", "/save", mapped, sizeof(mapped)) == -1);
     assert(nfsc_xbox_path_map('D', "long/path/name", "/game", "/save", mapped, sizeof(mapped)) == -2);
+    assert(nfsc_xbox_device_path_map("\\Device\\Harddisk0\\Partition9",
+                                     "/game", "/save", mapped, sizeof(mapped)) == -3);
+    assert(nfsc_xbox_device_path_map("\\Device\\CdRom0\\..\\escape",
+                                     "/game", "/save", mapped, sizeof(mapped)) == -1);
 
     puts("Xbox path contract tests passed");
     return 0;
