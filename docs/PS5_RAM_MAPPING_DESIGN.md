@@ -41,3 +41,10 @@ Not implemented:
 - Full Xbox query integration that reports mirror ranges as reserved.
 
 The reUndr2 source is used only as a technical reference here. No source code from its PS5 bridge or GPL platform layer has been copied into this project.
+
+
+## Portable mapping lifecycle contract
+
+The repository now has nfsc_guest_ram_map.[ch], a host-neutral lifecycle manager. Its backend must reserve one contiguous span, create one backing object, map offset zero of that same object at every exact view address, unmap views while retaining the reservation, release the span, and destroy the backing object. Initialization is transactional: if a view fails, already-created views are removed in reverse order. If cleanup itself fails, ownership state is retained so shutdown can be retried.
+
+The manager accepts the host page size as an explicit input and rejects RAM sizes that are not a multiple of it. This keeps host geometry out of the Xbox address resolver. The current test backend is deliberately fake: it validates call ordering, exact requested addresses, mirror count, rollback, and retryable cleanup. It does not create actual virtual aliases or prove PS5 kernel behavior.
