@@ -96,3 +96,5 @@ message(STATUS "Configuration skeleton only; no PS5 executable target is availab
 # PS5 probe cross-build is validated by .github/workflows/ps5-probe.yml.
 
 # Re-run the SDK-backed probe workflow after CI path corrections.
+
+# CI runner image provides the pinned PS5 SDK build dependencies.
