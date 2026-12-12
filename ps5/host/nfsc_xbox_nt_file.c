@@ -190,6 +190,52 @@ nfsc_ntstatus nfsc_xbox_nt_set_information_file(nfsc_xbox_fs *fs,
     set_iosb(iosb,NFSC_STATUS_SUCCESS,needed);
     return NFSC_STATUS_SUCCESS;
 }
+nfsc_ntstatus nfsc_xbox_nt_query_volume_information_file(nfsc_xbox_fs *fs,
+    nfsc_xbox_handle h, uint32_t cls, void *buffer, uint32_t length,
+    nfsc_xbox_io_status_block *iosb)
+{
+    struct statvfs vfs;
+    nfsc_xbox_file_fs_size_information *out;
+    uint64_t fragment, total_bytes, available_bytes;
+    int rc;
+    const uint64_t cluster_bytes = UINT64_C(16384);
+
+    if (!fs || !iosb || !buffer) {
+        set_iosb(iosb, NFSC_STATUS_INVALID_PARAMETER, 0);
+        return NFSC_STATUS_INVALID_PARAMETER;
+    }
+    if (cls != NFSC_FILE_FS_SIZE_INFORMATION) {
+        set_iosb(iosb, NFSC_STATUS_NOT_IMPLEMENTED, 0);
+        return NFSC_STATUS_NOT_IMPLEMENTED;
+    }
+    if (length < sizeof(*out)) {
+        set_iosb(iosb, NFSC_STATUS_INFO_LENGTH_MISMATCH, 0);
+        return NFSC_STATUS_INFO_LENGTH_MISMATCH;
+    }
+    rc = nfsc_xbox_fs_fstatvfs(fs, h, &vfs);
+    if (rc < 0) {
+        nfsc_ntstatus status = fail_errno(rc);
+        set_iosb(iosb, status, 0);
+        return status;
+    }
+    fragment = vfs.f_frsize ? (uint64_t)vfs.f_frsize : (uint64_t)vfs.f_bsize;
+    if (fragment == 0 ||
+        (uint64_t)vfs.f_blocks > UINT64_MAX / fragment ||
+        (uint64_t)vfs.f_bavail > UINT64_MAX / fragment) {
+        set_iosb(iosb, NFSC_STATUS_UNSUCCESSFUL, 0);
+        return NFSC_STATUS_UNSUCCESSFUL;
+    }
+    total_bytes = (uint64_t)vfs.f_blocks * fragment;
+    available_bytes = (uint64_t)vfs.f_bavail * fragment;
+    out = (nfsc_xbox_file_fs_size_information *)buffer;
+    out->total_allocation_units = (int64_t)(total_bytes / cluster_bytes);
+    out->available_allocation_units = (int64_t)(available_bytes / cluster_bytes);
+    out->sectors_per_allocation_unit = 32;
+    out->bytes_per_sector = 512;
+    set_iosb(iosb, NFSC_STATUS_SUCCESS, sizeof(*out));
+    return NFSC_STATUS_SUCCESS;
+}
+
 nfsc_ntstatus nfsc_xbox_nt_flush_buffers_file(nfsc_xbox_fs *fs, nfsc_xbox_handle h,
     nfsc_xbox_io_status_block *iosb)
 {
