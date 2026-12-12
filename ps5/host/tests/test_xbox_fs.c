@@ -34,6 +34,13 @@ int main(void)
                                              O_CREAT | O_TRUNC | O_RDWR, 0600);
     assert((int32_t)h > 0);
     assert(nfsc_xbox_fs_write(&fs, h, "carbon", 6) == 6);
+    assert(nfsc_xbox_fs_write_at(&fs, h, "X", 1, 1) == 1);
+    assert(nfsc_xbox_fs_read_at(&fs, h, data, 6, 0) == 6);
+    assert(memcmp(data, "cXrbon", 6) == 0);
+    assert(nfsc_xbox_fs_fstat(&fs, h, &st) == 0 && st.st_size == 6);
+    assert(nfsc_xbox_fs_flush(&fs, h) == 0);
+    assert(nfsc_xbox_fs_set_size(&fs, h, 5) == 0);
+    assert(nfsc_xbox_fs_set_size(&fs, h, 6) == 0);
     assert(nfsc_xbox_fs_seek(&fs, h, 0, SEEK_SET) == 0);
     count = nfsc_xbox_fs_read(&fs, h, data, sizeof(data));
     assert(count == 6 && memcmp(data, "carbon", 6) == 0);
