@@ -48,3 +48,8 @@ The reUndr2 source is used only as a technical reference here. No source code fr
 The repository now has nfsc_guest_ram_map.[ch], a host-neutral lifecycle manager. Its backend must reserve one contiguous span, create one backing object, map offset zero of that same object at every exact view address, unmap views while retaining the reservation, release the span, and destroy the backing object. Initialization is transactional: if a view fails, already-created views are removed in reverse order. If cleanup itself fails, ownership state is retained so shutdown can be retried.
 
 The manager accepts the host page size as an explicit input and rejects RAM sizes that are not a multiple of it. This keeps host geometry out of the Xbox address resolver. The current test backend is deliberately fake: it validates call ordering, exact requested addresses, mirror count, rollback, and retryable cleanup. It does not create actual virtual aliases or prove PS5 kernel behavior.
+
+
+## Follow-up: PS5 direct-memory backend research
+
+A separate research note now records the measured PS5 direct-memory approach, candidate libkernel operations, licensing boundary, and required console verification: [PS5 Direct-Memory Backend Research](PS5_DIRECT_MEMORY_BACKEND.md). The evidence points toward one direct-memory backing allocation mapped at multiple fixed virtual addresses inside a reserved span. This remains a backend candidate only; no PS5 memory calls or console-tested aliases have been implemented in this repository.
