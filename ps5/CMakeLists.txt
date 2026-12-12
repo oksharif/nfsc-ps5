@@ -68,6 +68,14 @@ target_link_libraries(nfsc_ps5_app_contract INTERFACE
     nfsc_ps5_host_contract
     nfsc_ps5_runtime_contract)
 
+# A read-only runtime probe for the user's firmware 13.60 console.
+# It intentionally avoids unverified kernel exports and memory mutations.
+add_executable(nfsc_ps5_capability_probe
+    probe/nfsc_ps5_capability_probe.c)
+target_compile_definitions(nfsc_ps5_capability_probe PRIVATE
+    NFSC_BUILD_TARGET_FIRMWARE="13.60"
+    NFSC_PAYLOAD_SDK_COMMIT="4122b714c7e7a9449d403812b9d640bf7a55af3f")
+
 add_custom_target(nfsc_ps5_configure
     COMMAND ${CMAKE_COMMAND} -E echo
         "PS5 toolchain and Carbon source paths validated; native link is not implemented yet."
