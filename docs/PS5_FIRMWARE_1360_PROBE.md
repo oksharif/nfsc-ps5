@@ -30,7 +30,7 @@ Use the repository's PS5 toolchain and the pinned PayloadSDK v0.50 checkout:
 cmake -S ps5 -B build/ps5 -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE=ps5/cmake/ps5.cmake \
   -DPS5_PAYLOAD_SDK=/absolute/path/to/payload-sdk-v0.50 \
-  -DNFSC_SOURCE_ROOT=/absolute/path/to/nfsc-sw
+  -DNFSC_VALIDATE_CARBON_SOURCES=OFF
 
 cmake --build build/ps5 --target nfsc_ps5_capability_probe
 ```
