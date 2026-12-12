@@ -8,8 +8,8 @@ The PS5 CMake files currently provide a toolchain and a configuration skeleton o
 
 - CMake 3.24 or newer.
 - Ninja (recommended).
-- Clang/Clang++ with the `x86_64-sie-ps5` target.
-- A locally installed public PayloadSDK checkout with `target/include` (firmware 13.60 target: v0.42 or newer; v0.50 was the latest release inspected on 2026-12-12).
+- The pinned public PayloadSDK v0.50 binary distribution (its `bin/prospero-clang` compiler wrapper supplies the PS5 target and link environment).
+- A locally installed public PayloadSDK v0.50 binary distribution with `target/include` and `bin/prospero-clang` (v0.42 introduced firmware 13.60 support).
 - A local checkout of the pinned Carbon source revision (see `UPSTREAM_PINS.md`).
 - Generated Carbon C from the user's own game dump, stored outside this repository. Generation is deferred until the final local-game validation phase.
 
@@ -27,7 +27,7 @@ cmake -S ps5 -B build/ps5 -G Ninja \
 cmake --build build/ps5 --target nfsc_ps5_configure
 ```
 
-The configure step checks the compiler target, SDK include directory and Carbon source paths. The custom target prints an explicit message that native linking is not implemented yet.
+The toolchain uses the official PayloadSDK compiler wrappers. The configure step checks the PS5 compiler wrapper, SDK include directory and Carbon source paths. The custom target prints an explicit message that native linking is not implemented yet.
 
 If generated C is already available locally, it can be supplied with:
 
@@ -48,4 +48,4 @@ The current target console runs PS5 system software 13.60. Use a PayloadSDK rele
 - It does not build a native PS5 executable or package.
 - It does not test on PS5 hardware.
 
-These milestones will be added separately with explicit build evidence.
+A dedicated GitHub Actions workflow downloads the pinned v0.50 SDK release, verifies its SHA-256, cross-builds the read-only capability probe, and uploads the ELF artifact. This validates the cross-build only; it does not test the executable on console.
