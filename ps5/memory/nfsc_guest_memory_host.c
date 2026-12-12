@@ -48,8 +48,18 @@ nfsc_guest_mem_status nfsc_guest_mem_reserve(
     if (!m || nfsc_guest_range_normalize(requested_base, requested_size,
             NFSC_GUEST_RANGE_RESERVATION, &base, &size) != NFSC_GUEST_RANGE_OK)
         return NFSC_GUEST_MEM_INVALID;
-    if (nfsc_guest_address_is_ram_alias(base, m->ram_size, m->mirror_count))
-        return NFSC_GUEST_MEM_CONFLICT;
+    /* This manager handles explicit extended-VM requests only. Physical RAM
+     * and its mirror aliases belong to the Xbox RAM mapper, never this host
+     * reservation table. Reject any overlap with the complete alias window. */
+    if (base < m->ram_size)
+        return NFSC_GUEST_MEM_INVALID;
+    {
+        uint64_t alias_end = (uint64_t)m->ram_size *
+                             ((uint64_t)m->mirror_count + 1u);
+        uint64_t request_end = (uint64_t)base + size;
+        if ((uint64_t)base < alias_end && request_end > m->ram_size)
+            return NFSC_GUEST_MEM_CONFLICT;
+    }
 
     for (i = 0; i < NFSC_GUEST_MEM_MAX_RESERVATIONS; ++i) {
         r = &m->regions[i];
@@ -96,9 +106,11 @@ nfsc_guest_mem_status nfsc_guest_mem_free(
 {
     uint32_t base, size, i;
     nfsc_guest_mem_region *r;
-    if (!m || requested_size == 0)
+    if (!m)
         return NFSC_GUEST_MEM_INVALID;
     if (release_all) {
+        if (requested_size != 0)
+            return NFSC_GUEST_MEM_INVALID;
         for (i = 0; i < NFSC_GUEST_MEM_MAX_RESERVATIONS; ++i) {
             r = &m->regions[i];
             if (r->used && r->base == requested_base) {
@@ -111,7 +123,8 @@ nfsc_guest_mem_status nfsc_guest_mem_free(
         return NFSC_GUEST_MEM_NOT_RESERVED;
     }
 
-    if (nfsc_guest_range_normalize(requested_base, requested_size,
+    if (requested_size == 0 ||
+        nfsc_guest_range_normalize(requested_base, requested_size,
             NFSC_GUEST_RANGE_COMMIT, &base, &size) != NFSC_GUEST_RANGE_OK)
         return NFSC_GUEST_MEM_INVALID;
     if (!find_containing(m, base, size))
