@@ -4,8 +4,9 @@ cmake_minimum_required(VERSION 3.24)
 # linked yet; see docs/UPSTREAM_PINS.md and docs/PS5_RUNTIME_BOUNDARY.md.
 project(nfsc_ps5_port LANGUAGES C)
 
-if(NOT CMAKE_C_COMPILER_TARGET STREQUAL "x86_64-sie-ps5")
-    message(FATAL_ERROR "Use -DCMAKE_TOOLCHAIN_FILE=ps5/cmake/ps5.cmake")
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "FreeBSD" OR
+   NOT CMAKE_C_COMPILER MATCHES "prospero-clang$")
+    message(FATAL_ERROR "Use the PayloadSDK toolchain: -DCMAKE_TOOLCHAIN_FILE=ps5/cmake/ps5.cmake")
 endif()
 
 if(NOT PS5_PAYLOAD_SDK OR NOT IS_DIRECTORY "${PS5_PAYLOAD_SDK}/target/include")
