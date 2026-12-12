@@ -85,6 +85,7 @@ nfsc_ntstatus nfsc_xbox_nt_query_information_file(nfsc_xbox_fs *fs,
 nfsc_ntstatus nfsc_xbox_nt_set_information_file(nfsc_xbox_fs *fs,
     nfsc_xbox_handle handle, uint32_t information_class, const void *buffer,
     uint32_t buffer_length, nfsc_xbox_io_status_block *iosb);
+nfsc_ntstatus nfsc_xbox_nt_flush_buffers_file(nfsc_xbox_fs *fs, nfsc_xbox_handle handle, nfsc_xbox_io_status_block *iosb);
 nfsc_ntstatus nfsc_xbox_nt_close(nfsc_xbox_fs *fs,nfsc_xbox_handle handle);
 #ifdef __cplusplus
 }
