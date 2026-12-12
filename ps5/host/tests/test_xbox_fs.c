@@ -25,7 +25,7 @@ int main(void)
     assert(mkdir(save, 0700) == 0);
     assert(nfsc_xbox_fs_init(&fs, game, save) == 0);
 
-    snprintf(xbox_file, sizeof(xbox_file), "D:\\\\career.dat");
+    snprintf(xbox_file, sizeof(xbox_file), "D:\\career.dat");
     fd = nfsc_xbox_fs_open(&fs, xbox_file, O_CREAT | O_TRUNC | O_RDWR, 0600);
     assert(fd >= 0);
     assert(nfsc_xbox_fs_write(fd, "carbon", 6) == 6);
@@ -36,15 +36,15 @@ int main(void)
     assert(nfsc_xbox_fs_stat(&fs, xbox_file, &st) == 0 && st.st_size == 6);
     assert(nfsc_xbox_fs_unlink(&fs, xbox_file) == 0);
 
-    assert(nfsc_xbox_fs_open(&fs, "D:\\\\..\\escape", O_RDONLY, 0) == -EINVAL);
-    assert(nfsc_xbox_fs_open(&fs, "Q:\\\\unknown", O_RDONLY, 0) == -ENODEV);
+    assert(nfsc_xbox_fs_open(&fs, "D:\\..\\escape", O_RDONLY, 0) == -EINVAL);
+    assert(nfsc_xbox_fs_open(&fs, "Q:\\unknown", O_RDONLY, 0) == -ENODEV);
     assert(nfsc_xbox_fs_init(&fs, "relative", save) == -EINVAL);
 
     {
         char title_dir[600];
         snprintf(title_dir, sizeof(title_dir), "%s/TitleData", save);
         assert(mkdir(title_dir, 0700) == 0);
-        fd = nfsc_xbox_fs_open(&fs, "T:\\\\profile.bin",
+        fd = nfsc_xbox_fs_open(&fs, "T:\\profile.bin",
                                O_CREAT | O_WRONLY, 0600);
         assert(fd >= 0);
         assert(nfsc_xbox_fs_close(fd) == 0);
