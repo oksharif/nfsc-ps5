@@ -60,8 +60,9 @@ jobs:
             -DNFSC_VALIDATE_CARBON_SOURCES=OFF \
             -DBUILD_TESTING=OFF
 
-      - name: Cross-build probe
-        run: cmake --build build/ps5-probe --target nfsc_ps5_capability_probe --verbose
+      - name: Cross-build probe and native bootstrap objects
+        run: |
+          cmake --build build/ps5-probe --target nfsc_ps5_capability_probe nfsc_ps5_native_objects --verbose
 
       - name: Verify and stage .elf
         run: |
