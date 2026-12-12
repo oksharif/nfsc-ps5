@@ -27,7 +27,8 @@ enum {
     NFSC_FILE_STANDARD_INFORMATION=5,
     NFSC_FILE_POSITION_INFORMATION=14,
     NFSC_FILE_END_OF_FILE_INFORMATION=20,
-    NFSC_FILE_NETWORK_OPEN_INFORMATION=34
+    NFSC_FILE_NETWORK_OPEN_INFORMATION=34,
+    NFSC_FILE_FS_SIZE_INFORMATION=3
 };
 #define NFSC_FILE_ATTRIBUTE_READONLY  UINT32_C(0x00000001)
 #define NFSC_FILE_ATTRIBUTE_HIDDEN    UINT32_C(0x00000002)
@@ -66,6 +67,10 @@ typedef struct nfsc_xbox_file_network_open_information {
     uint32_t reserved;
 } nfsc_xbox_file_network_open_information;
 typedef struct nfsc_xbox_file_end_of_file_information { int64_t end_of_file; } nfsc_xbox_file_end_of_file_information;
+typedef struct nfsc_xbox_file_fs_size_information {
+    int64_t total_allocation_units, available_allocation_units;
+    uint32_t sectors_per_allocation_unit, bytes_per_sector;
+} nfsc_xbox_file_fs_size_information;
 struct nfsc_xbox_create_plan { int host_flags; int host_mode; };
 int nfsc_xbox_create_plan(uint32_t desired_access, uint32_t disposition,
                           uint32_t host_mode, struct nfsc_xbox_create_plan *plan);
@@ -84,6 +89,9 @@ nfsc_ntstatus nfsc_xbox_nt_query_information_file(nfsc_xbox_fs *fs,
     uint32_t buffer_length, nfsc_xbox_io_status_block *iosb);
 nfsc_ntstatus nfsc_xbox_nt_set_information_file(nfsc_xbox_fs *fs,
     nfsc_xbox_handle handle, uint32_t information_class, const void *buffer,
+    uint32_t buffer_length, nfsc_xbox_io_status_block *iosb);
+nfsc_ntstatus nfsc_xbox_nt_query_volume_information_file(nfsc_xbox_fs *fs,
+    nfsc_xbox_handle handle, uint32_t information_class, void *buffer,
     uint32_t buffer_length, nfsc_xbox_io_status_block *iosb);
 nfsc_ntstatus nfsc_xbox_nt_flush_buffers_file(nfsc_xbox_fs *fs, nfsc_xbox_handle handle, nfsc_xbox_io_status_block *iosb);
 nfsc_ntstatus nfsc_xbox_nt_close(nfsc_xbox_fs *fs,nfsc_xbox_handle handle);
