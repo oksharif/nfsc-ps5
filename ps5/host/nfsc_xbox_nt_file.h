@@ -71,10 +71,54 @@ typedef struct nfsc_xbox_file_fs_size_information {
     int64_t total_allocation_units, available_allocation_units;
     uint32_t sectors_per_allocation_unit, bytes_per_sector;
 } nfsc_xbox_file_fs_size_information;
+/* Explicit 32-bit Xbox guest ABI. Never cast these to host adapter structs. */
+#ifndef NFSC_XBOX_ABI_TYPES_DEFINED
+#define NFSC_XBOX_ABI_TYPES_DEFINED
+typedef struct nfsc_xbox_abi_io_status_block {
+    uint32_t status_or_pointer;
+    uint32_t information;
+} nfsc_xbox_abi_io_status_block;
+typedef struct nfsc_xbox_abi_file_basic_information {
+    int64_t creation_time, last_access_time, last_write_time, change_time;
+    uint32_t file_attributes;
+} nfsc_xbox_abi_file_basic_information;
+typedef struct nfsc_xbox_abi_file_standard_information {
+    int64_t allocation_size, end_of_file;
+    uint32_t number_of_links;
+    uint8_t delete_pending, directory;
+} nfsc_xbox_abi_file_standard_information;
+typedef struct nfsc_xbox_abi_file_position_information {
+    int64_t current_byte_offset;
+} nfsc_xbox_abi_file_position_information;
+typedef struct nfsc_xbox_abi_file_network_open_information {
+    int64_t creation_time, last_access_time, last_write_time, change_time;
+    int64_t allocation_size, end_of_file;
+    uint32_t file_attributes;
+} nfsc_xbox_abi_file_network_open_information;
+typedef struct nfsc_xbox_abi_file_fs_size_information {
+    int64_t total_allocation_units, available_allocation_units;
+    uint32_t sectors_per_allocation_unit, bytes_per_sector;
+} nfsc_xbox_abi_file_fs_size_information;
+#endif
+
 struct nfsc_xbox_create_plan { int host_flags; int host_mode; };
 int nfsc_xbox_create_plan(uint32_t desired_access, uint32_t disposition,
                           uint32_t host_mode, struct nfsc_xbox_create_plan *plan);
 nfsc_ntstatus nfsc_ntstatus_from_errno(int error_number);
+/* Guest ABI conversion: these routines copy fields; they never expose host structs. */
+int nfsc_xbox_abi_write_iosb(nfsc_xbox_abi_io_status_block *guest,
+    const nfsc_xbox_io_status_block *host);
+int nfsc_xbox_abi_file_basic_from_host(nfsc_xbox_abi_file_basic_information *guest,
+    const nfsc_xbox_file_basic_information *host);
+int nfsc_xbox_abi_file_standard_from_host(nfsc_xbox_abi_file_standard_information *guest,
+    const nfsc_xbox_file_standard_information *host);
+int nfsc_xbox_abi_file_position_from_host(nfsc_xbox_abi_file_position_information *guest,
+    const nfsc_xbox_file_position_information *host);
+int nfsc_xbox_abi_file_network_open_from_host(nfsc_xbox_abi_file_network_open_information *guest,
+    const nfsc_xbox_file_network_open_information *host);
+int nfsc_xbox_abi_file_fs_size_from_host(nfsc_xbox_abi_file_fs_size_information *guest,
+    const nfsc_xbox_file_fs_size_information *host);
+
 nfsc_ntstatus nfsc_xbox_nt_create_file(nfsc_xbox_fs *fs, nfsc_xbox_handle *out,
     const char *xbox_path, uint32_t desired_access, uint32_t disposition,
     uint32_t mode, nfsc_xbox_io_status_block *iosb);
