@@ -24,7 +24,7 @@ separate carefully controlled console test.
 
 ## Build
 
-Use the repository's PS5 toolchain and the pinned PayloadSDK v0.50 checkout:
+Use the repository's PS5 toolchain and the pinned PayloadSDK v0.50 binary distribution. The toolchain invokes the SDK-provided `prospero-clang` wrapper:
 
 ```sh
 cmake -S ps5 -B build/ps5 -G Ninja \
@@ -49,7 +49,4 @@ No installable PKG/SELF is produced by this probe target.
 
 ## Current status
 
-The probe source and build target are added. It has not yet been cross-built
-with the user's local PayloadSDK installation or run on console. The direct
-memory backend remains unimplemented pending verified API contracts and
-hardware measurements.
+The probe source and build target are added. A GitHub Actions workflow now verifies the pinned SDK archive checksum and attempts a real PS5 cross-build; check the workflow result before treating the ELF as built. The executable has not been run on console. The direct-memory backend remains unimplemented pending verified API contracts and hardware measurements.
