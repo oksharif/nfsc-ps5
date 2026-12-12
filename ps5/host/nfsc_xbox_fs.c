@@ -100,7 +100,7 @@ int nfsc_xbox_fs_resolve(const nfsc_xbox_fs *fs, const char *xbox_path,
         host_capacity == 0)
         return -EINVAL;
 
-    if (xbox_path[0] == '\\\\') {
+    if (xbox_path[0] == '\\') {
         result = nfsc_xbox_device_path_map(xbox_path, fs->game_root,
             fs->save_root, host_path, host_capacity);
         return result == -2 ? -ENAMETOOLONG :
