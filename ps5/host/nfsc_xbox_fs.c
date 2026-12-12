@@ -322,6 +322,95 @@ off_t nfsc_xbox_fs_seek(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
     return result;
 }
 
+
+ssize_t nfsc_xbox_fs_read_at(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                             void *buffer, size_t length, off_t offset)
+{
+    ssize_t result;
+    int index;
+    if (!fs || !fs->initialized || offset < 0 || (!buffer && length != 0))
+        return -EINVAL;
+    lock_handles(fs);
+    index = find_handle_locked(fs, handle);
+    if (index < 0) {
+        unlock_handles(fs);
+        return -EBADF;
+    }
+    result = pread(fs->handles[index].fd, buffer, length, offset);
+    result = result < 0 ? (ssize_t)-errno : result;
+    unlock_handles(fs);
+    return result;
+}
+
+ssize_t nfsc_xbox_fs_write_at(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                              const void *buffer, size_t length, off_t offset)
+{
+    ssize_t result;
+    int index;
+    if (!fs || !fs->initialized || offset < 0 || (!buffer && length != 0))
+        return -EINVAL;
+    lock_handles(fs);
+    index = find_handle_locked(fs, handle);
+    if (index < 0) {
+        unlock_handles(fs);
+        return -EBADF;
+    }
+    result = pwrite(fs->handles[index].fd, buffer, length, offset);
+    result = result < 0 ? (ssize_t)-errno : result;
+    unlock_handles(fs);
+    return result;
+}
+
+int nfsc_xbox_fs_flush(nfsc_xbox_fs *fs, nfsc_xbox_handle handle)
+{
+    int index, result;
+    if (!fs || !fs->initialized)
+        return -EINVAL;
+    lock_handles(fs);
+    index = find_handle_locked(fs, handle);
+    if (index < 0) {
+        unlock_handles(fs);
+        return -EBADF;
+    }
+    result = fsync(fs->handles[index].fd) == 0 ? 0 : -errno;
+    unlock_handles(fs);
+    return result;
+}
+
+int nfsc_xbox_fs_fstat(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                       struct stat *info)
+{
+    int index, result;
+    if (!fs || !fs->initialized || !info)
+        return -EINVAL;
+    lock_handles(fs);
+    index = find_handle_locked(fs, handle);
+    if (index < 0) {
+        unlock_handles(fs);
+        return -EBADF;
+    }
+    result = fstat(fs->handles[index].fd, info) == 0 ? 0 : -errno;
+    unlock_handles(fs);
+    return result;
+}
+
+int nfsc_xbox_fs_set_size(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                          off_t size)
+{
+    int index, result;
+    if (!fs || !fs->initialized || size < 0)
+        return -EINVAL;
+    lock_handles(fs);
+    index = find_handle_locked(fs, handle);
+    if (index < 0) {
+        unlock_handles(fs);
+        return -EBADF;
+    }
+    result = ftruncate(fs->handles[index].fd, size) == 0 ? 0 : -errno;
+    unlock_handles(fs);
+    return result;
+}
+
 int nfsc_xbox_fs_close(nfsc_xbox_fs *fs, nfsc_xbox_handle handle)
 {
     int index, fd, result;
