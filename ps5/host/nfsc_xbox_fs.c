@@ -394,6 +394,23 @@ int nfsc_xbox_fs_fstat(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
     return result;
 }
 
+int nfsc_xbox_fs_fstatvfs(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                          struct statvfs *info)
+{
+    int index, result;
+    if (!fs || !fs->initialized || !info)
+        return -EINVAL;
+    lock_handles(fs);
+    index = find_handle_locked(fs, handle);
+    if (index < 0) {
+        unlock_handles(fs);
+        return -EBADF;
+    }
+    result = fstatvfs(fs->handles[index].fd, info) == 0 ? 0 : -errno;
+    unlock_handles(fs);
+    return result;
+}
+
 int nfsc_xbox_fs_set_size(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
                           off_t size)
 {
