@@ -2,6 +2,15 @@
 
 Review date: 2026-12-12
 
+## Target console
+
+- User-confirmed target firmware: **13.60**.
+- The PS5 PayloadSDK release history states that v0.42 added firmware 13.60 support; v0.50 is the latest release inspected for this review. Use v0.50 (or a later compatible release) as the development baseline, not an older SDK that predates 13.60.
+- SDK firmware-offset support is not proof that the direct-memory API signatures, exports, permissions, or alias behavior are correct for this title process on 13.60. Those still require independent verification and a console probe on the user's device.
+- The 16 KiB / 64 KiB memory geometry cited below was measured by a separate project on firmware 12.09. Treat it as a hypothesis for 13.60 until measured on the target console.
+
+SDK release history: https://github.com/ps5-payload-dev/sdk/releases
+
 ## Decision
 
 The next backend candidate is a direct-memory allocation mapped through multiple fixed virtual views, inside one reserved virtual range. This is a better fit for Xbox RAM mirrors than POSIX shared memory: the inspected PS5 console probe reports that POSIX shared mappings consume the title's much smaller flexible-memory budget, while one direct-memory allocation can be mapped at multiple addresses and charged to the direct-memory pool.
