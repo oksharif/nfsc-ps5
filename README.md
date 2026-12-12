@@ -45,7 +45,9 @@ Use legally obtained local game files only in the user's private build environme
 
 ## Status
 
-Experimental infrastructure stage. The firmware 13.60 capability probe has run on the user's console. A strict homebrew folder/ZIP staging utility and CI tests now exist, but the Carbon native executable, PS5 runtime integration, and console-launchable package do not yet exist.
+Experimental infrastructure stage. The firmware 13.60 capability probe has run on the user's console. CI now also links a minimal ELF64 PIE with the native `_start` entry using test-only stubs. This validates the basic compiler/linker path only; it is not a game executable or a console-installable title. The Carbon native executable, PS5 runtime integration, and console-launchable package do not yet exist.
+
+See [the native link pipeline notes](docs/PS5_NATIVE_LINK_PIPELINE.md) for the exact scope of the linker smoke test and the remaining full-title stages.
 
 ## Development workflow
 
