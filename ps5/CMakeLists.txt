@@ -92,3 +92,5 @@ message(STATUS "Carbon xboxrecomp: ${NFSC_XBOXRECOMP_DIR}")
 message(STATUS "Carbon generated C: ${NFSC_GEN_DIR}")
 message(STATUS "PS5 target: ${CMAKE_C_COMPILER_TARGET}")
 message(STATUS "Configuration skeleton only; no PS5 executable target is available yet.")
+
+# PS5 probe cross-build is validated by .github/workflows/ps5-probe.yml.
