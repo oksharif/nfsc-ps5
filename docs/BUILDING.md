@@ -9,7 +9,7 @@ The PS5 CMake files currently provide a toolchain and a configuration skeleton o
 - CMake 3.24 or newer.
 - Ninja (recommended).
 - Clang/Clang++ with the `x86_64-sie-ps5` target.
-- A locally installed public PayloadSDK checkout with `target/include`.
+- A locally installed public PayloadSDK checkout with `target/include` (firmware 13.60 target: v0.42 or newer; v0.50 was the latest release inspected on 2026-12-12).
 - A local checkout of the pinned Carbon source revision (see `UPSTREAM_PINS.md`).
 - Generated Carbon C from the user's own game dump, stored outside this repository. Generation is deferred until the final local-game validation phase.
 
@@ -36,6 +36,10 @@ If generated C is already available locally, it can be supplied with:
 ```
 
 Do not place that directory under this public repository and do not commit its contents.
+
+## Firmware target
+
+The current target console runs PS5 system software 13.60. Use a PayloadSDK release that includes 13.60 firmware support (introduced in v0.42; v0.50 was the latest release inspected on 2026-12-12). SDK offset support alone does not validate the native memory backend or replace a console capability probe.
 
 ## What this does not prove
 
