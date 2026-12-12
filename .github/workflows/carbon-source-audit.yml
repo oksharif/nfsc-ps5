@@ -1,0 +1,30 @@
+name: Carbon source integration audit
+
+on:
+  push:
+    branches: [dev/ps5-port]
+    paths:
+      - "tools/audit_carbon_sources.py"
+      - "tests/test_audit_carbon_sources.py"
+      - ".github/workflows/carbon-source-audit.yml"
+  pull_request:
+    paths:
+      - "tools/audit_carbon_sources.py"
+      - "tests/test_audit_carbon_sources.py"
+      - ".github/workflows/carbon-source-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-tool-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run source-audit unit tests
+        run: |
+          python -m unittest discover -s tests -p 'test_audit_carbon_sources.py' -v
