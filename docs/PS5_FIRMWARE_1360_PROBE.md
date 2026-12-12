@@ -49,4 +49,4 @@ No installable PKG/SELF is produced by this probe target.
 
 ## Current status
 
-The probe source and build target are added. A GitHub Actions workflow now verifies the pinned SDK archive checksum and attempts a real PS5 cross-build; check the workflow result before treating the ELF as built. The executable has not been run on console. The direct-memory backend remains unimplemented pending verified API contracts and hardware measurements.
+The probe source and build target are added. GitHub Actions run **48987997846** completed successfully on 2026-12-12: the pinned v0.50 SDK archive SHA-256 was verified, CMake configuration succeeded, the PS5 cross-build succeeded, and `readelf` confirmed an ELF64 x86-64 PIE executable. Artifact `nfsc-ps5-capability-probe-fw1360` (ID `16622691462`) was uploaded and is retained for 14 days. This is a cross-build result, not a console execution result. The executable has not yet been run on the user's PS5. The direct-memory backend remains unimplemented pending verified API contracts and hardware measurements.
