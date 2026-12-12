@@ -17,16 +17,28 @@ typedef uint32_t nfsc_ntstatus;
 #define NFSC_STATUS_OBJECT_NAME_COLLISION   UINT32_C(0xC0000035)
 #define NFSC_STATUS_OBJECT_PATH_NOT_FOUND   UINT32_C(0xC000003A)
 #define NFSC_STATUS_DISK_FULL               UINT32_C(0xC000007F)
+#define NFSC_STATUS_INFO_LENGTH_MISMATCH     UINT32_C(0xC0000004)
 #define NFSC_STATUS_INSUFFICIENT_RESOURCES  UINT32_C(0xC000009A)
 enum { NFSC_FILE_SUPERSEDE=0, NFSC_FILE_OPEN=1, NFSC_FILE_CREATE=2,
        NFSC_FILE_OPEN_IF=3, NFSC_FILE_OVERWRITE=4, NFSC_FILE_OVERWRITE_IF=5 };
+/* Supported FILE_INFORMATION_CLASS values (Xbox/NT numbering). */
+enum {
+    NFSC_FILE_BASIC_INFORMATION=4,
+    NFSC_FILE_STANDARD_INFORMATION=5,
+    NFSC_FILE_POSITION_INFORMATION=14,
+    NFSC_FILE_END_OF_FILE_INFORMATION=20
+};
+#define NFSC_FILE_ATTRIBUTE_READONLY  UINT32_C(0x00000001)
+#define NFSC_FILE_ATTRIBUTE_HIDDEN    UINT32_C(0x00000002)
+#define NFSC_FILE_ATTRIBUTE_DIRECTORY UINT32_C(0x00000010)
+#define NFSC_FILE_ATTRIBUTE_ARCHIVE   UINT32_C(0x00000020)
+#define NFSC_FILE_ATTRIBUTE_NORMAL    UINT32_C(0x00000080)
 #define NFSC_GENERIC_READ       UINT32_C(0x80000000)
 #define NFSC_GENERIC_WRITE      UINT32_C(0x40000000)
 #define NFSC_GENERIC_ALL        UINT32_C(0x10000000)
 #define NFSC_FILE_READ_DATA     UINT32_C(0x00000001)
 #define NFSC_FILE_WRITE_DATA    UINT32_C(0x00000002)
 #define NFSC_FILE_APPEND_DATA   UINT32_C(0x00000004)
-#define NFSC_FILE_ATTRIBUTE_NORMAL UINT32_C(0x00000080)
 #define NFSC_IO_OPENED  UINT64_C(1)
 #define NFSC_IO_CREATED UINT64_C(2)
 #define NFSC_IO_OVERWRITTEN UINT64_C(3)
@@ -34,12 +46,23 @@ typedef struct nfsc_xbox_io_status_block {
     nfsc_ntstatus status;
     uint64_t information;
 } nfsc_xbox_io_status_block;
+typedef struct nfsc_xbox_file_basic_information {
+    int64_t creation_time, last_access_time, last_write_time, change_time;
+    uint32_t file_attributes;
+    uint32_t reserved;
+} nfsc_xbox_file_basic_information;
+typedef struct nfsc_xbox_file_standard_information {
+    int64_t allocation_size, end_of_file;
+    uint32_t number_of_links;
+    uint8_t delete_pending, directory;
+    uint16_t reserved;
+} nfsc_xbox_file_standard_information;
+typedef struct nfsc_xbox_file_position_information { int64_t current_byte_offset; } nfsc_xbox_file_position_information;
+typedef struct nfsc_xbox_file_end_of_file_information { int64_t end_of_file; } nfsc_xbox_file_end_of_file_information;
 struct nfsc_xbox_create_plan { int host_flags; int host_mode; };
 int nfsc_xbox_create_plan(uint32_t desired_access, uint32_t disposition,
                           uint32_t host_mode, struct nfsc_xbox_create_plan *plan);
 nfsc_ntstatus nfsc_ntstatus_from_errno(int error_number);
-/* Synchronous, regular-file-only NT-shaped bridge. A NULL offset uses the
- * handle's current file position; a nonnegative offset performs positional I/O. */
 nfsc_ntstatus nfsc_xbox_nt_create_file(nfsc_xbox_fs *fs, nfsc_xbox_handle *out,
     const char *xbox_path, uint32_t desired_access, uint32_t disposition,
     uint32_t mode, nfsc_xbox_io_status_block *iosb);
@@ -49,7 +72,13 @@ nfsc_ntstatus nfsc_xbox_nt_read_file(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
 nfsc_ntstatus nfsc_xbox_nt_write_file(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
     const void *buffer, uint32_t length, const int64_t *offset,
     nfsc_xbox_io_status_block *iosb);
-nfsc_ntstatus nfsc_xbox_nt_close(nfsc_xbox_fs *fs, nfsc_xbox_handle handle);
+nfsc_ntstatus nfsc_xbox_nt_query_information_file(nfsc_xbox_fs *fs,
+    nfsc_xbox_handle handle, uint32_t information_class, void *buffer,
+    uint32_t buffer_length, nfsc_xbox_io_status_block *iosb);
+nfsc_ntstatus nfsc_xbox_nt_set_information_file(nfsc_xbox_fs *fs,
+    nfsc_xbox_handle handle, uint32_t information_class, const void *buffer,
+    uint32_t buffer_length, nfsc_xbox_io_status_block *iosb);
+nfsc_ntstatus nfsc_xbox_nt_close(nfsc_xbox_fs *fs,nfsc_xbox_handle handle);
 #ifdef __cplusplus
 }
 #endif
