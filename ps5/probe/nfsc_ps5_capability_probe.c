@@ -46,6 +46,8 @@ int main(void)
     struct utsname system_info;
     long page_size = -1;
     int uname_status;
+    size_t direct_memory_size = 0;
+    size_t (*get_direct_memory_size)(void) = NULL;
     char report[3000];
 
     /* Immediate visual proof that the payload entered main(). */
@@ -55,6 +57,12 @@ int main(void)
     page_size = sysconf(_SC_PAGESIZE);
 #endif
     uname_status = uname(&system_info);
+
+    /* Query-only API: no allocation, mapping, or memory modification. */
+    get_direct_memory_size = (size_t (*)(void))dlsym(
+        RTLD_DEFAULT, "sceKernelGetDirectMemorySize");
+    if (get_direct_memory_size != NULL)
+        direct_memory_size = get_direct_memory_size();
 
     if (uname_status == 0) {
         snprintf(report, sizeof(report),
@@ -67,6 +75,7 @@ int main(void)
             "OS: %.48s\n"
             "Release: %.48s\n"
             "Machine: %.32s\n"
+            "Direct memory pool: %s%zu bytes\n"
             "\nlibkernel symbol lookup (read-only):\n"
             "ReserveVirtualRange: %s\n"
             "AllocateDirectMemory: %s\n"
@@ -82,6 +91,8 @@ int main(void)
             system_info.sysname,
             system_info.release,
             system_info.machine,
+            get_direct_memory_size ? "" : "UNAVAILABLE / ",
+            direct_memory_size,
             symbol_status("sceKernelReserveVirtualRange"),
             symbol_status("sceKernelAllocateDirectMemory"),
             symbol_status("sceKernelMapDirectMemory"),
@@ -94,6 +105,7 @@ int main(void)
             "Execution: SUCCESS\n"
             "uname: FAILED (%d)\n"
             "Page size: %ld bytes\n"
+            "Direct memory pool: %s%zu bytes\n"
             "Direct memory API symbol lookup (read-only):\n"
             "ReserveVirtualRange: %s\n"
             "AllocateDirectMemory: %s\n"
@@ -103,6 +115,8 @@ int main(void)
             "Mprotect: %s\n"
             "No memory operations invoked.",
             uname_status, page_size,
+            get_direct_memory_size ? "" : "UNAVAILABLE / ",
+            direct_memory_size,
             symbol_status("sceKernelReserveVirtualRange"),
             symbol_status("sceKernelAllocateDirectMemory"),
             symbol_status("sceKernelMapDirectMemory"),
