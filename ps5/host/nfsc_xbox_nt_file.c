@@ -1,8 +1,23 @@
 #include "nfsc_xbox_nt_file.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <sys/stat.h>
 
+#define NFSC_NT_EPOCH_DELTA INT64_C(11644473600)
+static int64_t unix_seconds_to_nt(int64_t seconds)
+{
+    if (seconds > INT64_MAX / INT64_C(10000000) - NFSC_NT_EPOCH_DELTA)
+        return INT64_MAX;
+    if (seconds < INT64_MIN / INT64_C(10000000) + NFSC_NT_EPOCH_DELTA)
+        return INT64_MIN;
+    return (seconds + NFSC_NT_EPOCH_DELTA) * INT64_C(10000000);
+}
+static void set_iosb(nfsc_xbox_io_status_block *iosb, nfsc_ntstatus status, uint64_t info)
+{
+    if (iosb) { iosb->status=status; iosb->information=info; }
+}
+static nfsc_ntstatus fail_errno(int rc) { return nfsc_ntstatus_from_errno(-rc); }
 int nfsc_xbox_create_plan(uint32_t access, uint32_t disposition,
                           uint32_t mode, struct nfsc_xbox_create_plan *plan)
 {
@@ -47,14 +62,6 @@ nfsc_ntstatus nfsc_ntstatus_from_errno(int e)
     default: return NFSC_STATUS_UNSUCCESSFUL;
     }
 }
-static nfsc_ntstatus fail_errno(int rc)
-{
-    return nfsc_ntstatus_from_errno(-rc);
-}
-static void set_iosb(nfsc_xbox_io_status_block *iosb, nfsc_ntstatus status, uint64_t info)
-{
-    if (iosb) { iosb->status=status; iosb->information=info; }
-}
 nfsc_ntstatus nfsc_xbox_nt_create_file(nfsc_xbox_fs *fs, nfsc_xbox_handle *out,
     const char *path, uint32_t access, uint32_t disposition, uint32_t mode,
     nfsc_xbox_io_status_block *iosb)
@@ -97,6 +104,79 @@ nfsc_ntstatus nfsc_xbox_nt_write_file(nfsc_xbox_fs *fs,nfsc_xbox_handle h,
     else n=nfsc_xbox_fs_write(fs,h,buf,len);
     if (n<0) { nfsc_ntstatus s=fail_errno((int)n); set_iosb(iosb,s,0); return s; }
     set_iosb(iosb,NFSC_STATUS_SUCCESS,(uint64_t)n); return NFSC_STATUS_SUCCESS;
+}
+nfsc_ntstatus nfsc_xbox_nt_query_information_file(nfsc_xbox_fs *fs,
+    nfsc_xbox_handle h, uint32_t cls, void *buffer, uint32_t length,
+    nfsc_xbox_io_status_block *iosb)
+{
+    struct stat st;
+    uint64_t needed;
+    nfsc_ntstatus status;
+    if (!fs || !iosb || !buffer) { set_iosb(iosb,NFSC_STATUS_INVALID_PARAMETER,0); return NFSC_STATUS_INVALID_PARAMETER; }
+    switch (cls) {
+    case NFSC_FILE_BASIC_INFORMATION: needed=sizeof(nfsc_xbox_file_basic_information); break;
+    case NFSC_FILE_STANDARD_INFORMATION: needed=sizeof(nfsc_xbox_file_standard_information); break;
+    case NFSC_FILE_POSITION_INFORMATION: needed=sizeof(nfsc_xbox_file_position_information); break;
+    default: set_iosb(iosb,NFSC_STATUS_NOT_IMPLEMENTED,0); return NFSC_STATUS_NOT_IMPLEMENTED;
+    }
+    if (length < needed) { set_iosb(iosb,NFSC_STATUS_INFO_LENGTH_MISMATCH,0); return NFSC_STATUS_INFO_LENGTH_MISMATCH; }
+    if (cls == NFSC_FILE_POSITION_INFORMATION) {
+        off_t pos=nfsc_xbox_fs_seek(fs,h,0,SEEK_CUR);
+        if (pos<0) { status=fail_errno((int)pos); set_iosb(iosb,status,0); return status; }
+        ((nfsc_xbox_file_position_information *)buffer)->current_byte_offset=(int64_t)pos;
+    } else {
+        int rc=nfsc_xbox_fs_fstat(fs,h,&st);
+        if (rc<0) { status=fail_errno(rc); set_iosb(iosb,status,0); return status; }
+        if (cls == NFSC_FILE_STANDARD_INFORMATION) {
+            nfsc_xbox_file_standard_information *v=(nfsc_xbox_file_standard_information *)buffer;
+            v->allocation_size=(int64_t)st.st_blocks * 512;
+            v->end_of_file=(int64_t)st.st_size;
+            v->number_of_links=(uint32_t)st.st_nlink;
+            v->delete_pending=0;
+            v->directory=S_ISDIR(st.st_mode) ? 1u : 0u;
+            v->reserved=0;
+        } else {
+            nfsc_xbox_file_basic_information *v=(nfsc_xbox_file_basic_information *)buffer;
+            v->creation_time=0; /* POSIX stat has no portable birth-time field. */
+            v->last_access_time=unix_seconds_to_nt((int64_t)st.st_atime);
+            v->last_write_time=unix_seconds_to_nt((int64_t)st.st_mtime);
+            v->change_time=unix_seconds_to_nt((int64_t)st.st_ctime);
+            v->file_attributes=S_ISDIR(st.st_mode) ? NFSC_FILE_ATTRIBUTE_DIRECTORY :
+                ((st.st_mode & 0222) ? NFSC_FILE_ATTRIBUTE_NORMAL : NFSC_FILE_ATTRIBUTE_READONLY);
+            v->reserved=0;
+        }
+    }
+    set_iosb(iosb,NFSC_STATUS_SUCCESS,needed);
+    return NFSC_STATUS_SUCCESS;
+}
+nfsc_ntstatus nfsc_xbox_nt_set_information_file(nfsc_xbox_fs *fs,
+    nfsc_xbox_handle h, uint32_t cls, const void *buffer, uint32_t length,
+    nfsc_xbox_io_status_block *iosb)
+{
+    int rc;
+    int64_t value;
+    uint64_t needed;
+    nfsc_ntstatus status;
+    if (!fs || !iosb || !buffer) { set_iosb(iosb,NFSC_STATUS_INVALID_PARAMETER,0); return NFSC_STATUS_INVALID_PARAMETER; }
+    if (cls==NFSC_FILE_END_OF_FILE_INFORMATION) needed=sizeof(nfsc_xbox_file_end_of_file_information);
+    else if (cls==NFSC_FILE_POSITION_INFORMATION) needed=sizeof(nfsc_xbox_file_position_information);
+    else { set_iosb(iosb,NFSC_STATUS_NOT_IMPLEMENTED,0); return NFSC_STATUS_NOT_IMPLEMENTED; }
+    if (length<needed) { set_iosb(iosb,NFSC_STATUS_INFO_LENGTH_MISMATCH,0); return NFSC_STATUS_INFO_LENGTH_MISMATCH; }
+    if (cls==NFSC_FILE_END_OF_FILE_INFORMATION)
+        value=((const nfsc_xbox_file_end_of_file_information *)buffer)->end_of_file;
+    else
+        value=((const nfsc_xbox_file_position_information *)buffer)->current_byte_offset;
+    if (value<0 || (uint64_t)value>(uint64_t)INT64_MAX) {
+        set_iosb(iosb,NFSC_STATUS_INVALID_PARAMETER,0); return NFSC_STATUS_INVALID_PARAMETER;
+    }
+    if (cls==NFSC_FILE_END_OF_FILE_INFORMATION) rc=nfsc_xbox_fs_set_size(fs,h,(off_t)value);
+    else {
+        off_t pos=nfsc_xbox_fs_seek(fs,h,(off_t)value,SEEK_SET);
+        rc=pos<0 ? (int)pos : 0;
+    }
+    if (rc<0) { status=fail_errno(rc); set_iosb(iosb,status,0); return status; }
+    set_iosb(iosb,NFSC_STATUS_SUCCESS,needed);
+    return NFSC_STATUS_SUCCESS;
 }
 nfsc_ntstatus nfsc_xbox_nt_close(nfsc_xbox_fs *fs,nfsc_xbox_handle h)
 {
