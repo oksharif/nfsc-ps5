@@ -63,15 +63,18 @@ jobs:
       - name: Cross-build probe
         run: cmake --build build/ps5-probe --target nfsc_ps5_capability_probe --verbose
 
-      - name: Verify executable format
+      - name: Verify and stage .elf
         run: |
-          file build/ps5-probe/nfsc_ps5_capability_probe
-          readelf -h build/ps5-probe/nfsc_ps5_capability_probe
+          mkdir -p dist
+          cp build/ps5-probe/nfsc_ps5_capability_probe dist/nfsc_ps5_capability_probe.elf
+          file dist/nfsc_ps5_capability_probe.elf
+          readelf -h dist/nfsc_ps5_capability_probe.elf
+          readelf -h dist/nfsc_ps5_capability_probe.elf | grep -q "ELF64"
 
       - name: Upload PS5 probe ELF
         uses: actions/upload-artifact@v4
         with:
-          name: nfsc-ps5-capability-probe-fw1360
-          path: build/ps5-probe/nfsc_ps5_capability_probe
+          name: nfsc-ps5-capability-probe-fw1360-elf
+          path: dist/nfsc_ps5_capability_probe.elf
           if-no-files-found: error
           retention-days: 14
