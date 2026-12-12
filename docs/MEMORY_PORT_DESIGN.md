@@ -1,0 +1,104 @@
+# Guest Virtual Memory: Carbon-to-PS5 Design
+
+Status: design and source audit; implementation and runtime validation are pending.
+
+## Source facts
+
+### Carbon guest allocator
+
+At pinned Carbon revision `655ec76ccec0756a00ee017b099f89461f496f82`:
+
+- `xboxrecomp/src/kernel/guest_vmem.c` tracks guest pages at 4 KiB granularity.
+- It handles explicit guest virtual addresses above `g_xbox_total_ram`; ordinary low guest RAM is handled by the existing RAM allocator.
+- Xbox reservation bases are rounded to 64 KiB allocation granularity.
+- The user-space ceiling is `0x7FFE0000`.
+- It tracks reservation owner, reserve/commit state, and protection per guest page.
+- For extended VMA, commit calls the Win32-compatible `VirtualAlloc` at `g_xbox_mem_offset + guest_va`.
+- Decommit clears committed backing and preserves the reservation; release clears the reservation.
+- Query reports a 7-word guest `MEMORY_BASIC_INFORMATION`-compatible structure.
+- The code explicitly avoids the RAM mirror/alias range because returning it as independent memory could corrupt live guest RAM.
+
+### PS5 host virtual-memory bridge
+
+At pinned PS5 reference revision `2123ffcf960b9ca02049d12ccd15653658f211be`:
+
+- The platform compatibility implementation provides `VirtualAlloc`, `VirtualFree`, `VirtualProtect` and `VirtualQuery`.
+- Its PS5 path uses a 16 KiB host page constant (`PAGE_SIZE_PS5`), a region/view registry, host protection tracking and PS5 virtual-range reservation helpers.
+- It distinguishes reserved ranges from committed views and tracks the backing needed for mapped views.
+- It uses host-page rounding for mapping and protection. That rounding is a host implementation detail, not a change to Xbox guest page semantics.
+
+## Required two-level model
+
+Keep the two address-space contracts separate:
+
+1. **Guest contract (Xbox):** 4 KiB page state, 64 KiB allocation-granularity reservations, Xbox status codes, guest addresses, mirror/alias policy and guest query semantics.
+2. **Host contract (PS5):** 16 KiB page alignment, PS5 range reservation, physical/shared backing, host protections and actual mapped pointers.
+
+A guest operation may span one or more host pages. The adapter must safely round the host operation outward while retaining the exact guest subrange and its guest-visible state. It must not report a guest commit as successful unless the entire required host backing is present and accessible.
+
+## Recommended implementation boundary
+
+Do not replace Carbon's `guest_vmem.c` with the NFSU2 reference copy. Keep Carbon's guest allocator and its Carbon-specific alias handling. Implement the PS5 host primitives behind the same Win32-compatible API expected by Carbon:
+
+- PS5 implementation of `VirtualAlloc`
+- PS5 implementation of `VirtualFree`
+- PS5 implementation of `VirtualProtect`
+- PS5 implementation of `VirtualQuery`
+- PS5-backed mapping/reservation primitives used by Carbon's `xbox_memory_layout.c`
+
+The existing PS5 reference compatibility layer is a source of implementation patterns, not a drop-in file: it is from another project revision and must be reconciled with Carbon's type definitions, handle model, mapping functions and memory-layout assumptions.
+
+## Invariants to preserve
+
+- Guest reservation base and size semantics remain Xbox-compatible.
+- Host page operations are aligned to 16 KiB.
+- A host page shared by multiple guest subranges cannot be decommitted or protected in a way that breaks a still-live guest subrange.
+- Reserve-only memory must not be exposed as committed memory.
+- Commit must be all-or-fail from the guest allocator's perspective; partial host mappings must be rolled back.
+- Decommit must retain reservation ownership while removing or disabling committed backing as required by the host implementation.
+- Release must reject invalid bases/sizes and must not release a range while views still refer to it.
+- RAM mirror aliases, extended VMA and GPU/device apertures must remain distinct.
+- All address arithmetic must be overflow-checked before rounding or pointer conversion.
+- Guest-visible query regions must be coalesced by guest state/protection, not by host 16 KiB page boundaries alone.
+
+## Test plan before integrating game code
+
+### Guest allocator tests (host-independent where possible)
+
+1. Reserve at a 64 KiB-aligned guest address and verify returned base/size.
+2. Reject a conflicting reservation without changing the existing owner.
+3. Commit a 4 KiB guest subrange and verify guest query state.
+4. Commit two adjacent 4 KiB subranges that share one 16 KiB host page.
+5. Decommit one subrange without invalidating its still-committed neighbor.
+6. Release only with the exact reservation base and the Xbox-required size semantics.
+7. Reject overflow, zero-size, out-of-range and mirror-alias requests.
+8. Verify query coalescing and the 7-word guest information layout.
+
+### PS5 host bridge tests
+
+1. Reserve and release 16 KiB-aligned ranges.
+2. Commit/protect/decommit a complete 16 KiB host page.
+3. Exercise guest sub-page requests that share a host page.
+4. Verify no neighboring live guest range loses access.
+5. Verify failed multi-page operations roll back all earlier host allocations.
+6. Exercise fixed-address collision and out-of-memory paths.
+7. Verify mapped views and backing lifetimes across release.
+8. Verify page-protection transitions without relying on desktop POSIX assumptions.
+
+### Integration gates
+
+- First pass: compile the PS5 memory bridge with the public PS5 toolchain.
+- Second pass: run deterministic memory tests in a host test harness where the same logic can be isolated.
+- Third pass: run PS5-side tests with logging and failure injection.
+- Only then connect Carbon's `xbox_memory_layout.c` and generated game code.
+
+## Known unresolved questions
+
+- Exact PayloadSDK virtual-memory API and page/protection constraints must be confirmed against the locally installed SDK headers; do not guess function signatures.
+- The Carbon memory-layout code has additional Windows mapping and mirror assumptions beyond `guest_vmem.c`; each call site must be audited before claiming full memory support.
+- The PS5 reference implementation's current license and notices must be checked file-by-file before copying or adapting source.
+- The target's actual memory budget, fixed-address availability and GPU shared-memory requirements need hardware validation.
+
+## Exit criteria
+
+Memory support is not complete until the guest allocator semantics pass the test plan, PS5 host backing is proven on the target, and Carbon's RAM mirrors, XBE sections, extended VMA and GPU apertures can coexist without overlap or access faults.
