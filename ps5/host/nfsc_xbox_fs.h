@@ -55,6 +55,15 @@ ssize_t nfsc_xbox_fs_write(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
                            const void *buffer, size_t length);
 off_t nfsc_xbox_fs_seek(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
                         off_t offset, int whence);
+ssize_t nfsc_xbox_fs_read_at(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                             void *buffer, size_t length, off_t offset);
+ssize_t nfsc_xbox_fs_write_at(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                              const void *buffer, size_t length, off_t offset);
+int nfsc_xbox_fs_flush(nfsc_xbox_fs *fs, nfsc_xbox_handle handle);
+int nfsc_xbox_fs_fstat(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                       struct stat *info);
+int nfsc_xbox_fs_set_size(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                          off_t size);
 int nfsc_xbox_fs_close(nfsc_xbox_fs *fs, nfsc_xbox_handle handle);
 int nfsc_xbox_fs_stat(nfsc_xbox_fs *fs, const char *xbox_path,
                       struct stat *info);
