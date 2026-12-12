@@ -31,10 +31,10 @@ def sha256(path: Path) -> str:
 
 
 def require_file(path: Path, label: str) -> Path:
-    path = path.expanduser().resolve()
-    if not path.is_file() or path.is_symlink():
-        raise SystemExit(f"{label} is missing or not a regular file: {path}")
-    return path
+    path = path.expanduser()
+    if path.is_symlink() or not path.is_file():
+        raise SystemExit(f"{label} is missing, a symlink, or not a regular file: {path}")
+    return path.resolve()
 
 
 def main() -> int:
@@ -62,17 +62,20 @@ def main() -> int:
     libc = require_file(args.libc_prx, "libc.prx")
     icon = require_file(args.icon, "icon0.png")
     readme = require_file(args.readme, "README")
-    licenses = args.licenses.expanduser().resolve() if args.licenses else None
-    if licenses and (not licenses.is_dir() or licenses.is_symlink()):
-        raise SystemExit(f"Licenses path is not a directory: {licenses}")
+    licenses = args.licenses.expanduser() if args.licenses else None
+    if licenses and (licenses.is_symlink() or not licenses.is_dir()):
+        raise SystemExit(f"Licenses path is not a real directory: {licenses}")
+    if licenses:
+        licenses = licenses.resolve()
     if licenses and any(p.is_symlink() for p in licenses.rglob("*")):
         raise SystemExit("Licenses directory contains a symlink")
 
     title = args.title_id
-    staging_root = args.output.expanduser().resolve() / title
-    if staging_root.exists():
-        raise SystemExit(f"Refusing to overwrite existing staging directory: {staging_root}")
-    app = staging_root / title
+    output_root = args.output.expanduser().resolve()
+    output_root.mkdir(parents=True, exist_ok=True)
+    app = output_root / title
+    if app.exists():
+        raise SystemExit(f"Refusing to overwrite existing staging directory: {app}")
     (app / "sce_sys").mkdir(parents=True)
     (app / "sce_module").mkdir()
     shutil.copy2(eboot, app / "eboot.bin")
@@ -119,7 +122,7 @@ def main() -> int:
             raise SystemExit(f"Unexpected package path: {rel}")
         inventory[rel] = {"size": file.stat().st_size, "sha256": sha256(file)}
 
-    archive = staging_root / f"{title}-{args.version}.zip"
+    archive = output_root / f"{title}-{args.version}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for file in sorted(p for p in app.rglob("*") if p.is_file()):
             zf.write(file, f"{title}/{file.relative_to(app).as_posix()}")
@@ -140,7 +143,7 @@ def main() -> int:
         "console_tested": False,
         "files": inventory
     }
-    receipt_path = staging_root / "package-verification.json"
+    receipt_path = output_root / f"{title}-package-verification.json"
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "folder": str(app),
