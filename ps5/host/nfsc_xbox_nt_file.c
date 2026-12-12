@@ -117,6 +117,7 @@ nfsc_ntstatus nfsc_xbox_nt_query_information_file(nfsc_xbox_fs *fs,
     case NFSC_FILE_BASIC_INFORMATION: needed=sizeof(nfsc_xbox_file_basic_information); break;
     case NFSC_FILE_STANDARD_INFORMATION: needed=sizeof(nfsc_xbox_file_standard_information); break;
     case NFSC_FILE_POSITION_INFORMATION: needed=sizeof(nfsc_xbox_file_position_information); break;
+    case NFSC_FILE_NETWORK_OPEN_INFORMATION: needed=sizeof(nfsc_xbox_file_network_open_information); break;
     default: set_iosb(iosb,NFSC_STATUS_NOT_IMPLEMENTED,0); return NFSC_STATUS_NOT_IMPLEMENTED;
     }
     if (length < needed) { set_iosb(iosb,NFSC_STATUS_INFO_LENGTH_MISMATCH,0); return NFSC_STATUS_INFO_LENGTH_MISMATCH; }
@@ -129,18 +130,29 @@ nfsc_ntstatus nfsc_xbox_nt_query_information_file(nfsc_xbox_fs *fs,
         if (rc<0) { status=fail_errno(rc); set_iosb(iosb,status,0); return status; }
         if (cls == NFSC_FILE_STANDARD_INFORMATION) {
             nfsc_xbox_file_standard_information *v=(nfsc_xbox_file_standard_information *)buffer;
-            v->allocation_size=(int64_t)st.st_blocks * 512;
+            v->allocation_size=((int64_t)st.st_size + 4095) & ~INT64_C(4095);
             v->end_of_file=(int64_t)st.st_size;
             v->number_of_links=(uint32_t)st.st_nlink;
             v->delete_pending=0;
             v->directory=S_ISDIR(st.st_mode) ? 1u : 0u;
             v->reserved=0;
-        } else {
+        } else if (cls == NFSC_FILE_BASIC_INFORMATION) {
             nfsc_xbox_file_basic_information *v=(nfsc_xbox_file_basic_information *)buffer;
             v->creation_time=0; /* POSIX stat has no portable birth-time field. */
             v->last_access_time=unix_seconds_to_nt((int64_t)st.st_atime);
             v->last_write_time=unix_seconds_to_nt((int64_t)st.st_mtime);
             v->change_time=unix_seconds_to_nt((int64_t)st.st_ctime);
+            v->file_attributes=S_ISDIR(st.st_mode) ? NFSC_FILE_ATTRIBUTE_DIRECTORY :
+                ((st.st_mode & 0222) ? NFSC_FILE_ATTRIBUTE_NORMAL : NFSC_FILE_ATTRIBUTE_READONLY);
+            v->reserved=0;
+        } else {
+            nfsc_xbox_file_network_open_information *v=(nfsc_xbox_file_network_open_information *)buffer;
+            v->creation_time=0;
+            v->last_access_time=unix_seconds_to_nt((int64_t)st.st_atime);
+            v->last_write_time=unix_seconds_to_nt((int64_t)st.st_mtime);
+            v->change_time=unix_seconds_to_nt((int64_t)st.st_ctime);
+            v->end_of_file=(int64_t)st.st_size;
+            v->allocation_size=(v->end_of_file + 4095) & ~INT64_C(4095);
             v->file_attributes=S_ISDIR(st.st_mode) ? NFSC_FILE_ATTRIBUTE_DIRECTORY :
                 ((st.st_mode & 0222) ? NFSC_FILE_ATTRIBUTE_NORMAL : NFSC_FILE_ATTRIBUTE_READONLY);
             v->reserved=0;
