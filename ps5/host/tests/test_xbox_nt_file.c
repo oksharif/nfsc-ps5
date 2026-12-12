@@ -14,6 +14,7 @@ int main(void)
     int64_t off=0; nfsc_ntstatus st;
     nfsc_xbox_file_standard_information standard;
     nfsc_xbox_file_basic_information basic;
+    nfsc_xbox_file_network_open_information network;
     nfsc_xbox_file_position_information position;
     nfsc_xbox_file_end_of_file_information eof;
     assert(mkdtemp(base)!=NULL);
@@ -27,6 +28,9 @@ int main(void)
     st=nfsc_xbox_nt_query_information_file(&fs,h,NFSC_FILE_STANDARD_INFORMATION,&standard,sizeof(standard),&io);
     assert(st==NFSC_STATUS_SUCCESS && io.information==sizeof(standard));
     assert(standard.end_of_file==6 && standard.number_of_links>=1 && standard.directory==0);
+    st=nfsc_xbox_nt_query_information_file(&fs,h,NFSC_FILE_NETWORK_OPEN_INFORMATION,&network,sizeof(network),&io);
+    assert(st==NFSC_STATUS_SUCCESS && network.end_of_file==6 && network.allocation_size>=6);
+    assert(network.file_attributes==NFSC_FILE_ATTRIBUTE_NORMAL);
     st=nfsc_xbox_nt_query_information_file(&fs,h,NFSC_FILE_BASIC_INFORMATION,&basic,sizeof(basic),&io);
     assert(st==NFSC_STATUS_SUCCESS && basic.file_attributes==NFSC_FILE_ATTRIBUTE_NORMAL);
     st=nfsc_xbox_nt_query_information_file(&fs,h,NFSC_FILE_POSITION_INFORMATION,&position,sizeof(position),&io);
