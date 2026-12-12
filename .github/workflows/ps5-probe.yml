@@ -54,7 +54,7 @@ jobs:
       - name: Configure PS5 probe
         run: |
           cmake -S ps5 -B build/ps5-probe -G Ninja \
-            -DCMAKE_MAKE_PROGRAM=/usr/bin/ninja \\
+            -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps5/cmake/ps5.cmake" \
             -DPS5_PAYLOAD_SDK="$PS5_PAYLOAD_SDK" \
             -DNFSC_VALIDATE_CARBON_SOURCES=OFF \
