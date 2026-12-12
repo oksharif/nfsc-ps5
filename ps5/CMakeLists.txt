@@ -39,7 +39,7 @@ add_library(nfsc_guest_memory_contract STATIC
     memory/nfsc_guest_memory.c)
 target_include_directories(nfsc_guest_memory_contract PUBLIC
     "${CMAKE_CURRENT_LIST_DIR}/memory")
-if(BUILD_TESTING)
+if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     add_executable(nfsc_guest_memory_tests
         memory/tests/test_guest_memory.c)
     target_link_libraries(nfsc_guest_memory_tests PRIVATE
