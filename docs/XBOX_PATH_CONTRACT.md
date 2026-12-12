@@ -1,7 +1,8 @@
 # Xbox path contract
 
-The first filesystem-facing Carbon/PS5 boundary parses absolute Xbox drive paths
-and maps the retail drive letters observed in the pinned Carbon runtime.
+The first filesystem-facing Carbon/PS5 boundary parses Xbox drive paths and
+maps the retail drive letters and device-object paths observed in the pinned
+Carbon runtime.
 
 ## Drive mapping recovered from Carbon
 
@@ -17,13 +18,21 @@ NT object-manager form `\\??\\D:\\cars\\career.dat`. It normalizes
 separators and rejects drive-relative paths, traversal components, forbidden
 filename characters, and output truncation.
 
-The mapping function uses caller-supplied roots; it does not create directories
-or access files. It intentionally does not yet implement device-object paths
-(`\\Device\\CdRom0`, hard-disk partitions), partition image devices, or
-title-created symbolic-link overrides. Those behaviors exist in the upstream
-runtime and need separate Carbon-specific implementation and tests. The table
-above is based on the pinned `kernel_path.c` retail path rules, not on
-assumptions from another PS5 port.
+## Device-object mapping
+
+- `\\Device\\CdRom0\\...` maps under the game-data root.
+- `\\Device\\Harddisk0\\Partition1\\...` and
+  `Partition2\\...` map under the game-data root.
+- `Partition3\\...`, `Partition4\\...`, and `Partition5\\...`
+  map under `save-root/Cache`.
+- Opening a bare `PartitionN` device maps to
+  `save-root/PartitionN.img` for N=0 through 5.
+
+This mirrors the audited POSIX path rules in the pinned Carbon
+`xboxrecomp/src/kernel/kernel_path.c`. The current contract deliberately
+does not yet implement title-created symbolic-link overrides, actual partition
+image creation/formatting, file handles, asynchronous I/O, or the complete
+Xbox filesystem semantics.
 
 ## Host validation
 
@@ -33,6 +42,7 @@ cmake --build build/host
 ctest --test-dir build/host --output-on-failure
 ```
 
-The standalone CMake target is also linked into the PS5 host contract target.
-Host-only tests are disabled during cross-compilation. This is a path
-translation contract, not yet a complete PS5 filesystem backend.
+The standalone CMake target is linked into the PS5 host contract target.
+Host-only tests are disabled during cross-compilation. The passing CI run
+validates this path-translation contract only; it is not a PS5 filesystem
+backend or a launchable game.
