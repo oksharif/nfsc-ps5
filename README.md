@@ -45,7 +45,7 @@ Use legally obtained local game files only in the user's private build environme
 
 ## Status
 
-Documentation initialization only. No successful build, PS5 package, or hardware test is claimed at this stage.
+Experimental infrastructure stage. The firmware 13.60 capability probe has run on the user's console. A strict homebrew folder/ZIP staging utility and CI tests now exist, but the Carbon native executable, PS5 runtime integration, and console-launchable package do not yet exist.
 
 ## Development workflow
 
