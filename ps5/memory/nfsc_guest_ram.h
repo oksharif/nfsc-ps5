@@ -16,7 +16,8 @@ typedef struct nfsc_guest_ram_layout {
 typedef enum nfsc_guest_ram_result {
     NFSC_GUEST_RAM_OK = 0,
     NFSC_GUEST_RAM_INVALID_ARGUMENT,
-    NFSC_GUEST_RAM_OUT_OF_RANGE
+    NFSC_GUEST_RAM_OUT_OF_RANGE,
+    NFSC_GUEST_RAM_HOST_FAILURE
 } nfsc_guest_ram_result;
 
 /* Describe the Xbox RAM window. mirror_count is the number of additional
