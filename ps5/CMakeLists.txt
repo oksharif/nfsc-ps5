@@ -32,6 +32,22 @@ if(NFSC_GEN_DIR AND NOT EXISTS "${NFSC_GEN_DIR}/recomp_funcs.h")
     message(FATAL_ERROR "NFSC_GEN_DIR is set but recomp_funcs.h is missing: ${NFSC_GEN_DIR}")
 endif()
 
+# Portable guest-address arithmetic is isolated from the PS5 host mapper.
+# It can be built and tested on a normal development host without the PS5 SDK.
+include(CTest)
+add_library(nfsc_guest_memory_contract STATIC
+    memory/nfsc_guest_memory.c)
+target_include_directories(nfsc_guest_memory_contract PUBLIC
+    "${CMAKE_CURRENT_LIST_DIR}/memory")
+if(BUILD_TESTING)
+    add_executable(nfsc_guest_memory_tests
+        memory/tests/test_guest_memory.c)
+    target_link_libraries(nfsc_guest_memory_tests PRIVATE
+        nfsc_guest_memory_contract)
+    add_test(NAME nfsc_guest_memory_contract
+        COMMAND nfsc_guest_memory_tests)
+endif()
+
 # Keep the target graph explicit while PS5 host adapters are implemented.
 # No game executable is created by this skeleton. This avoids accidentally
 # compiling desktop/POSIX or Switch glue into a PS5 binary.
