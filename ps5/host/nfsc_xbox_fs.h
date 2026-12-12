@@ -2,6 +2,8 @@
 #define NFSC_XBOX_FS_H
 
 #include <stddef.h>
+#include <stdint.h>
+#include <stdatomic.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 
@@ -12,29 +14,48 @@ extern "C" {
 #endif
 
 #define NFSC_FS_PATH_CAPACITY 4096
+#define NFSC_FS_MAX_HANDLES 128
+
+typedef uint32_t nfsc_xbox_handle;
+
+typedef struct nfsc_xbox_fs_handle_entry {
+    nfsc_xbox_handle token;
+    int fd;
+} nfsc_xbox_fs_handle_entry;
 
 typedef struct nfsc_xbox_fs {
     char game_root[NFSC_FS_PATH_CAPACITY];
     char save_root[NFSC_FS_PATH_CAPACITY];
+    int game_root_fd;
+    int save_root_fd;
+    uint32_t next_generation;
+    atomic_flag handle_lock;
+    nfsc_xbox_fs_handle_entry handles[NFSC_FS_MAX_HANDLES];
     int initialized;
 } nfsc_xbox_fs;
 
-/* Roots must already exist and be absolute paths. Returns 0 or -errno. */
+/* Roots must already exist and be absolute directories. Returns 0 or -errno. */
 int nfsc_xbox_fs_init(nfsc_xbox_fs *fs, const char *game_root,
                       const char *save_root);
+void nfsc_xbox_fs_destroy(nfsc_xbox_fs *fs);
 
-/* Resolve an Xbox drive/device path into a host path. */
+/* Diagnostic only: resolve an Xbox path to its configured absolute host path. */
 int nfsc_xbox_fs_resolve(const nfsc_xbox_fs *fs, const char *xbox_path,
                          char *host_path, size_t host_capacity);
 
-/* Synchronous POSIX adapter. Return fd/count/offset on success, -errno on
- * failure. Handles are host descriptors for now, NOT Xbox HANDLE values. */
+/* Xbox-facing synchronous API. Handles are opaque generation-tagged tokens,
+ * never raw host descriptors. All path traversal is rooted and rejects
+ * symlinks in every component. Return handles/counts on success, -errno on
+ * failure. Calls are safe to use from multiple threads. */
 int nfsc_xbox_fs_open(nfsc_xbox_fs *fs, const char *xbox_path,
                       int flags, mode_t mode);
-ssize_t nfsc_xbox_fs_read(int fd, void *buffer, size_t length);
-ssize_t nfsc_xbox_fs_write(int fd, const void *buffer, size_t length);
-off_t nfsc_xbox_fs_seek(int fd, off_t offset, int whence);
-int nfsc_xbox_fs_close(int fd);
+ssize_t nfsc_xbox_fs_read(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                          void *buffer, size_t length);
+ssize_t nfsc_xbox_fs_write(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                           const void *buffer, size_t length);
+off_t nfsc_xbox_fs_seek(nfsc_xbox_fs *fs, nfsc_xbox_handle handle,
+                        off_t offset, int whence);
+int nfsc_xbox_fs_close(nfsc_xbox_fs *fs, nfsc_xbox_handle handle);
 int nfsc_xbox_fs_stat(nfsc_xbox_fs *fs, const char *xbox_path,
                       struct stat *info);
 int nfsc_xbox_fs_mkdir(nfsc_xbox_fs *fs, const char *xbox_path, mode_t mode);
