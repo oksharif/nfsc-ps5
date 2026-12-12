@@ -9,7 +9,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
 endif()
 
 include(CTest)
-if(BUILD_TESTING)
+if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     add_executable(nfsc_xbox_path_tests tests/test_xbox_path.c)
     target_link_libraries(nfsc_xbox_path_tests PRIVATE nfsc_xbox_path)
     add_test(NAME nfsc_xbox_path_contract COMMAND nfsc_xbox_path_tests)
