@@ -74,6 +74,16 @@ target_link_libraries(nfsc_ps5_app_contract INTERFACE
     nfsc_ps5_host_contract
     nfsc_ps5_runtime_contract)
 
+# Native application bootstrap scaffold. Compile-only until native linking,
+# SDK imports and SELF signing are validated; this does not produce an app.
+add_library(nfsc_ps5_native_objects OBJECT
+    app/native_start.c
+    app/main_ps5.c)
+target_compile_definitions(nfsc_ps5_native_objects PRIVATE
+    NFSC_BUILD_TARGET_FIRMWARE="13.60")
+target_compile_options(nfsc_ps5_native_objects PRIVATE
+    -O2 -fno-stack-protector -fno-plt -femulated-tls
+    -ffunction-sections -fdata-sections)
 # A read-only runtime probe for the user's firmware 13.60 console.
 # It intentionally avoids unverified kernel exports and memory mutations.
 add_executable(nfsc_ps5_capability_probe
@@ -91,7 +101,7 @@ message(STATUS "Carbon source root: ${NFSC_SOURCE_ROOT}")
 message(STATUS "Carbon xboxrecomp: ${NFSC_XBOXRECOMP_DIR}")
 message(STATUS "Carbon generated C: ${NFSC_GEN_DIR}")
 message(STATUS "PS5 target: ${CMAKE_C_COMPILER_TARGET}")
-message(STATUS "Configuration skeleton only; no PS5 executable target is available yet.")
+message(STATUS "Native bootstrap object target is compile-only; no ELF/SELF or installable app is produced.")
 
 # PS5 probe cross-build is validated by .github/workflows/ps5-probe.yml.
 
