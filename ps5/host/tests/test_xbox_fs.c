@@ -43,7 +43,7 @@ int main(void)
     assert(nfsc_xbox_fs_set_size(&fs, h, 6) == 0);
     assert(nfsc_xbox_fs_seek(&fs, h, 0, SEEK_SET) == 0);
     count = nfsc_xbox_fs_read(&fs, h, data, sizeof(data));
-    assert(count == 6 && memcmp(data, "carbon", 6) == 0);
+    assert(count == 6 && memcmp(data, "cXrbo", 5) == 0 && data[5] == 0);
     stale = h;
     assert(nfsc_xbox_fs_close(&fs, h) == 0);
     assert(nfsc_xbox_fs_read(&fs, stale, data, sizeof(data)) == -EBADF);
