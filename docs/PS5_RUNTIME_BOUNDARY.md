@@ -115,3 +115,24 @@ These commands are documented but have not yet been run in this environment. The
 - PS5 CMake integration: configuration skeleton only.
 - Build/configure/link: not run.
 - Console test: not run.
+
+
+## 9. PS5 virtual-memory API findings (reference audit)
+
+A source-level audit of the public header `platform/include/ps5platform/shm.h` in the `mihawk-99/PS5_PayloadSDK` fork found a higher-level platform API for the memory contract. This is a third-party SDK fork/platform layer, not an API that can be assumed to exist in every PayloadSDK installation. Do not include it or link against it until the exact SDK revision and license are deliberately selected.
+
+Relevant declared operations:
+
+- `ps5_vrange_reserve_at(address, bytes)`: reserve a virtual range at an exact address; the header documents 64 KiB address alignment.
+- `ps5_vrange_release(base, bytes)`: release a range and its committed backing.
+- `ps5_vrange_commit(address, bytes, protection)`: commit backing and set access; already-backed memory changes protection while retaining contents.
+- `ps5_vrange_decommit(address, bytes)`: return fully covered backing units; partial units are zeroed and retained.
+- `ps5_shm_create/map/unmap/destroy`: create direct-memory backing and map multiple views, useful for RAM mirrors/aliases rather than ordinary extended allocations.
+
+The same header documents 64 KiB backing units and 16 KiB protection pages. This differs from the current guest contract's 4 KiB Xbox granularity. A future adapter must therefore maintain guest-page state separately and coalesce/translate host operations safely; it must not forward arbitrary 4 KiB guest commits directly as if the host supported them. Fixed reservation failure, occupied ranges, partial decommit and rollback need explicit tests. The API's semantics are evidence from this fork's header, not proof of availability or behavior on the user's console.
+
+The `exec.h` header is a separate executable-memory/JIT interface. It is not a substitute for ordinary guest RAM or virtual-memory reservation and should not be used for this allocator.
+
+## 10. Host CI
+
+Added `.github/workflows/guest-memory.yml` on `dev/ps5-port`. It configures the standalone `ps5/memory` CMake project on Ubuntu, builds it, and runs CTest on pushes affecting the memory layer, pull requests, or manual dispatch. This validates portable code only; it does not compile the PS5 target or test the console APIs.
