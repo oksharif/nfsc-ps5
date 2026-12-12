@@ -26,7 +26,8 @@ enum {
     NFSC_FILE_BASIC_INFORMATION=4,
     NFSC_FILE_STANDARD_INFORMATION=5,
     NFSC_FILE_POSITION_INFORMATION=14,
-    NFSC_FILE_END_OF_FILE_INFORMATION=20
+    NFSC_FILE_END_OF_FILE_INFORMATION=20,
+    NFSC_FILE_NETWORK_OPEN_INFORMATION=34
 };
 #define NFSC_FILE_ATTRIBUTE_READONLY  UINT32_C(0x00000001)
 #define NFSC_FILE_ATTRIBUTE_HIDDEN    UINT32_C(0x00000002)
@@ -58,6 +59,12 @@ typedef struct nfsc_xbox_file_standard_information {
     uint16_t reserved;
 } nfsc_xbox_file_standard_information;
 typedef struct nfsc_xbox_file_position_information { int64_t current_byte_offset; } nfsc_xbox_file_position_information;
+typedef struct nfsc_xbox_file_network_open_information {
+    int64_t creation_time, last_access_time, last_write_time, change_time;
+    int64_t allocation_size, end_of_file;
+    uint32_t file_attributes;
+    uint32_t reserved;
+} nfsc_xbox_file_network_open_information;
 typedef struct nfsc_xbox_file_end_of_file_information { int64_t end_of_file; } nfsc_xbox_file_end_of_file_information;
 struct nfsc_xbox_create_plan { int host_flags; int host_mode; };
 int nfsc_xbox_create_plan(uint32_t desired_access, uint32_t disposition,
