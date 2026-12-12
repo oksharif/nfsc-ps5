@@ -5,7 +5,8 @@ include(CTest)
 
 add_library(nfsc_guest_memory_contract STATIC
     nfsc_guest_memory.c
-    nfsc_guest_memory_host.c\n    nfsc_guest_ram.c)
+    nfsc_guest_memory_host.c
+    nfsc_guest_ram.c)
 target_include_directories(nfsc_guest_memory_contract PUBLIC
     "${CMAKE_CURRENT_LIST_DIR}")
 
@@ -20,5 +21,11 @@ if(BUILD_TESTING)
         tests/test_guest_memory_host.c)
     target_link_libraries(nfsc_guest_memory_host_tests PRIVATE
         nfsc_guest_memory_contract)
-    add_test(NAME guest_host_adapter_contract COMMAND nfsc_guest_memory_host_tests)\n\n    add_executable(nfsc_guest_ram_tests\n        tests/test_guest_ram.c)\n    target_link_libraries(nfsc_guest_ram_tests PRIVATE\n        nfsc_guest_memory_contract)\n    add_test(NAME guest_ram_mirror_contract COMMAND nfsc_guest_ram_tests)
+    add_test(NAME guest_host_adapter_contract COMMAND nfsc_guest_memory_host_tests)
+
+    add_executable(nfsc_guest_ram_tests
+        tests/test_guest_ram.c)
+    target_link_libraries(nfsc_guest_ram_tests PRIVATE
+        nfsc_guest_memory_contract)
+    add_test(NAME guest_ram_mirror_contract COMMAND nfsc_guest_ram_tests)
 endif()
