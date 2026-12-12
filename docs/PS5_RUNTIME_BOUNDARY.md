@@ -151,3 +151,12 @@ The host adapter now keeps guest state at Xbox 4 KiB granularity for every page 
 This is a guest semantic model, not yet a native PS5 memory implementation. The callbacks still receive Xbox guest ranges. A PS5 backend must map these onto host allocation/protection granules without invalidating neighboring guest pages. In particular, on a 16 KiB host protection page, four 4 KiB guest pages can have distinct states/protections; a direct one-to-one host-protect translation is not generally correct. The implementation must either maintain a compatible host mapping strategy or explicitly reject unsupported protection combinations rather than silently weakening isolation.
 
 The reference Carbon runtime's guest_vmem.c also uses one record per 4 KiB guest page, preserves reservation ownership across decommit, and reports the whole aliased RAM interval as already reserved in its query path so a title's own free-space scanner skips it. Our current adapter mirrors the per-page state/ownership portion for explicit extended-VMA reservations; the full Xbox query path and RAM-mirror mapper remain separate tasks.
+
+
+## 12. Xbox RAM mirror address resolver
+
+Added a platform-neutral RAM-window resolver in ps5/memory/nfsc_guest_ram.[ch]. It models a primary RAM view followed by the configured number of mirror views. For a 64 MiB retail layout with 28 mirrors, the guest-visible window is 29 × 64 MiB. A guest address resolves to its physical RAM offset using modulo RAM size, and the result reports the mirror index.
+
+The resolver deliberately caps each result at the next RAM-wrap boundary. Callers must split an access that crosses a boundary and resolve the next guest address again; this avoids accidentally treating wrapped bytes as contiguous host memory.
+
+This is only the address-translation contract. It does not map multiple host virtual views to one backing object and does not prove that the PS5 process can create those aliases. The native backend still needs an experimentally verified shared-backing/map-view primitive, exact-address reservation behavior, and teardown tests. If the PS5 environment refuses aliases, the fallback must be an explicit guest pointer translation strategy; silently allocating independent copies is incorrect because writes through mirrors must be coherent.
