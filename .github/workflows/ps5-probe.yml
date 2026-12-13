@@ -7,6 +7,7 @@ on:
       - "ps5/probe/**"
       - "ps5/bridge/**"
       - "ps5/memory/**"
+      - "ps5/runtime/**"
       - "ps5/host/**"
       - "ps5/app/**"
       - "ps5/CMakeLists.txt"

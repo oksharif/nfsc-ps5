@@ -7,6 +7,7 @@ on:
       - "ps5/bridge/**"
       - "ps5/host/**"
       - "ps5/memory/**"
+      - "ps5/runtime/**"
       - ".github/workflows/nt-guest-bridge.yml"
   pull_request:
     paths:
