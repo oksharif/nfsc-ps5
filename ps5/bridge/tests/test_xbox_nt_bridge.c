@@ -127,7 +127,35 @@ int main(void)
     assert(iosb.status_or_pointer == NFSC_STATUS_INVALID_PARAMETER);
     assert(iosb.information == 0);
 
-    assert(nfsc_xbox_nt_close(&fs, handle) == NFSC_STATUS_SUCCESS);
+    /* Guest set-position, set-EOF, flush and close paths. */
+    memcpy(&guest.bytes[120], &(int64_t){ 2 }, sizeof(int64_t));
+    status = nfsc_xbox_nt_set_information_file_guest(&fs, &memory,
+        handle, NFSC_FILE_POSITION_INFORMATION, 120, 8, 40);
+    assert(status == NFSC_STATUS_SUCCESS);
+    memcpy(&iosb, &guest.bytes[40], sizeof(iosb));
+    assert(iosb.information == 8);
+
+    status = nfsc_xbox_nt_query_information_file_guest(&fs, &memory,
+        handle, NFSC_FILE_POSITION_INFORMATION, 160, 8, 40);
+    assert(status == NFSC_STATUS_SUCCESS);
+    {
+        nfsc_xbox_abi_file_position_information position;
+        memcpy(&position, &guest.bytes[160], sizeof(position));
+        assert(position.current_byte_offset == 2);
+    }
+
+    memcpy(&guest.bytes[120], &(int64_t){ 8 }, sizeof(int64_t));
+    status = nfsc_xbox_nt_set_information_file_guest(&fs, &memory,
+        handle, NFSC_FILE_END_OF_FILE_INFORMATION, 120, 8, 40);
+    assert(status == NFSC_STATUS_SUCCESS);
+
+    status = nfsc_xbox_nt_flush_buffers_file_guest(&fs, &memory,
+        handle, 48);
+    assert(status == NFSC_STATUS_SUCCESS);
+    memcpy(&iosb, &guest.bytes[48], sizeof(iosb));
+    assert(iosb.status_or_pointer == NFSC_STATUS_SUCCESS);
+
+    assert(nfsc_xbox_nt_close_guest(&fs, handle) == NFSC_STATUS_SUCCESS);
     nfsc_xbox_fs_destroy(&fs);
     assert(unlink(file_path) == 0);
     assert(rmdir(game) == 0);
