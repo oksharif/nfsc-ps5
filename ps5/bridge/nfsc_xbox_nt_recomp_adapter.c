@@ -13,10 +13,10 @@ static void nfsc_xbox_nt_recomp_thunk_call(void)
     if (!context || !context->guest_esp || !context->guest_eax)
         return;
 
-    /* The lifted CALL has already pushed its guest return VA. The kernel
-     * callback is the callee and must consume that one dword before the
-     * dispatcher reads argument zero. Caller-side stdcall cleanup remains
-     * the generated code's responsibility. */
+    /* At either ordinary-call or tail-jump target entry, the guest return
+     * VA is at [ESP]: CALL pushed it, while ITAIL reuses the current frame's
+     * return VA. Consume that one dword exactly once before reading arg zero.
+     * Caller-side argument cleanup remains the generated code's responsibility. */
     if (*context->guest_esp > UINT32_MAX - sizeof(uint32_t)) {
         *context->guest_eax = (uint32_t)NFSC_STATUS_INVALID_PARAMETER;
         return;
