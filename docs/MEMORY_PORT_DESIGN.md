@@ -173,3 +173,24 @@ The host integration test now creates the file through guest `OBJECT_ATTRIBUTES`
 ## Remaining synchronous guest file operations
 
 Guest wrappers are now also present for `NtSetInformationFile` (PositionInformation 14 and EndOfFileInformation 20), `NtFlushBuffersFile`, and `NtClose`. The set-information bridge copies the 64-bit guest value into a host adapter structure rather than casting guest memory. The integration test exercises position updates, EOF truncation, flush and close through these wrappers.
+
+
+## Xbox kernel file-export ordinal dispatcher
+
+An explicit ordinal dispatcher now translates the Carbon Xbox thunk ABI's 32-bit stack arguments into the guest-safe wrappers. The initial file export set is pinned to the Carbon bridge's audited export map:
+
+| Ordinal | Export | Stack arguments |
+|---:|---|---:|
+| 187 | NtClose | 1 |
+| 190 | NtCreateFile | 9 |
+| 198 | NtFlushBuffersFile | 2 |
+| 202 | NtOpenFile | 6 |
+| 211 | NtQueryInformationFile | 5 |
+| 218 | NtQueryVolumeInformationFile | 5 |
+| 219 | NtReadFile | 8 |
+| 226 | NtSetInformationFile | 5 |
+| 236 | NtWriteFile | 8 |
+
+The dispatcher validates argument counts and preserves the actual argument order used by the Xbox export ABI. `NtOpenFile` is routed through the create path with `FILE_OPEN`. Event/APC arguments on read/write are not silently dropped: non-null asynchronous completion arguments return `STATUS_NOT_IMPLEMENTED`. The current `NtCreateFile` adapter accepts the common synchronous options, but does not implement share arbitration, directory creation, EA buffers or physical preallocation.
+
+The dispatcher is a callable portable component and is covered by host integration tests. **It is not yet hooked into Carbon's `RECOMP_ICALL` synthetic-thunk path**; that requires the PS5 runtime to supply the current guest stack arguments and resolver context, and to return the NTSTATUS in the emulated EAX register.
