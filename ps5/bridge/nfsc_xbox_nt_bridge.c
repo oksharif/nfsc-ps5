@@ -1,0 +1,169 @@
+#include "nfsc_xbox_nt_bridge.h"
+
+#include <string.h>
+
+typedef union nfsc_file_host_buffer {
+    nfsc_xbox_file_basic_information basic;
+    nfsc_xbox_file_standard_information standard;
+    nfsc_xbox_file_position_information position;
+    nfsc_xbox_file_network_open_information network;
+    nfsc_xbox_file_fs_size_information volume_size;
+} nfsc_file_host_buffer;
+
+typedef union nfsc_file_guest_buffer {
+    nfsc_xbox_abi_file_basic_information basic;
+    nfsc_xbox_abi_file_standard_information standard;
+    nfsc_xbox_abi_file_position_information position;
+    nfsc_xbox_abi_file_network_open_information network;
+    nfsc_xbox_abi_file_fs_size_information volume_size;
+} nfsc_file_guest_buffer;
+
+static nfsc_ntstatus write_guest_iosb(
+    const nfsc_guest_memory_access_context *memory, uint32_t guest_address,
+    nfsc_ntstatus status, uint64_t information)
+{
+    nfsc_xbox_io_status_block host_iosb;
+    nfsc_xbox_abi_io_status_block guest_iosb;
+
+    host_iosb.status = status;
+    host_iosb.information = information;
+    if (nfsc_xbox_abi_write_iosb(&guest_iosb, &host_iosb) != 0)
+        return NFSC_STATUS_INVALID_PARAMETER;
+    if (nfsc_guest_memory_copy_to(memory, guest_address, &guest_iosb,
+            sizeof(guest_iosb)) != NFSC_GUEST_ACCESS_OK)
+        return NFSC_STATUS_INVALID_PARAMETER;
+    return status;
+}
+
+nfsc_ntstatus nfsc_xbox_nt_query_information_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    nfsc_xbox_handle handle, uint32_t information_class,
+    uint32_t guest_buffer_address, uint32_t buffer_length,
+    uint32_t guest_iosb_address)
+{
+    nfsc_file_host_buffer host_buffer;
+    nfsc_file_guest_buffer guest_buffer;
+    nfsc_xbox_io_status_block host_iosb;
+    nfsc_ntstatus status;
+    size_t guest_size = 0;
+    void *host_output = NULL;
+
+    memset(&host_buffer, 0, sizeof(host_buffer));
+    memset(&guest_buffer, 0, sizeof(guest_buffer));
+    memset(&host_iosb, 0, sizeof(host_iosb));
+
+    switch (information_class) {
+    case NFSC_FILE_BASIC_INFORMATION:
+        guest_size = sizeof(guest_buffer.basic);
+        host_output = &host_buffer.basic;
+        break;
+    case NFSC_FILE_STANDARD_INFORMATION:
+        guest_size = sizeof(guest_buffer.standard);
+        host_output = &host_buffer.standard;
+        break;
+    case NFSC_FILE_POSITION_INFORMATION:
+        guest_size = sizeof(guest_buffer.position);
+        host_output = &host_buffer.position;
+        break;
+    case NFSC_FILE_NETWORK_OPEN_INFORMATION:
+        guest_size = sizeof(guest_buffer.network);
+        host_output = &host_buffer.network;
+        break;
+    default:
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_NOT_IMPLEMENTED, 0);
+    }
+
+    if (!fs || !memory || guest_buffer_address == 0 ||
+        guest_iosb_address == 0)
+        return NFSC_STATUS_INVALID_PARAMETER;
+    if (buffer_length < guest_size)
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_INFO_LENGTH_MISMATCH, 0);
+
+    status = nfsc_xbox_nt_query_information_file(fs, handle,
+        information_class, host_output,
+        (uint32_t)(information_class == NFSC_FILE_BASIC_INFORMATION
+            ? sizeof(host_buffer.basic)
+            : information_class == NFSC_FILE_STANDARD_INFORMATION
+                ? sizeof(host_buffer.standard)
+                : information_class == NFSC_FILE_POSITION_INFORMATION
+                    ? sizeof(host_buffer.position)
+                    : sizeof(host_buffer.network)),
+        &host_iosb);
+
+    if (status == NFSC_STATUS_SUCCESS) {
+        int conversion = 0;
+        switch (information_class) {
+        case NFSC_FILE_BASIC_INFORMATION:
+            conversion = nfsc_xbox_abi_file_basic_from_host(
+                &guest_buffer.basic, &host_buffer.basic);
+            break;
+        case NFSC_FILE_STANDARD_INFORMATION:
+            conversion = nfsc_xbox_abi_file_standard_from_host(
+                &guest_buffer.standard, &host_buffer.standard);
+            break;
+        case NFSC_FILE_POSITION_INFORMATION:
+            conversion = nfsc_xbox_abi_file_position_from_host(
+                &guest_buffer.position, &host_buffer.position);
+            break;
+        case NFSC_FILE_NETWORK_OPEN_INFORMATION:
+            conversion = nfsc_xbox_abi_file_network_open_from_host(
+                &guest_buffer.network, &host_buffer.network);
+            break;
+        }
+        if (conversion != 0 ||
+            nfsc_guest_memory_copy_to(memory, guest_buffer_address,
+                &guest_buffer, guest_size) != NFSC_GUEST_ACCESS_OK) {
+            status = NFSC_STATUS_INVALID_PARAMETER;
+            host_iosb.information = 0;
+        } else {
+            host_iosb.information = guest_size;
+        }
+    }
+
+    return write_guest_iosb(memory, guest_iosb_address, status,
+                            host_iosb.information);
+}
+
+nfsc_ntstatus nfsc_xbox_nt_query_volume_information_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    nfsc_xbox_handle handle, uint32_t information_class,
+    uint32_t guest_buffer_address, uint32_t buffer_length,
+    uint32_t guest_iosb_address)
+{
+    nfsc_xbox_file_fs_size_information host_buffer;
+    nfsc_xbox_abi_file_fs_size_information guest_buffer;
+    nfsc_xbox_io_status_block host_iosb;
+    nfsc_ntstatus status;
+
+    if (!fs || !memory || guest_buffer_address == 0 ||
+        guest_iosb_address == 0)
+        return NFSC_STATUS_INVALID_PARAMETER;
+    if (information_class != NFSC_FILE_FS_SIZE_INFORMATION)
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_NOT_IMPLEMENTED, 0);
+    if (buffer_length < sizeof(guest_buffer))
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_INFO_LENGTH_MISMATCH, 0);
+
+    memset(&host_buffer, 0, sizeof(host_buffer));
+    memset(&guest_buffer, 0, sizeof(guest_buffer));
+    memset(&host_iosb, 0, sizeof(host_iosb));
+
+    status = nfsc_xbox_nt_query_volume_information_file(fs, handle,
+        information_class, &host_buffer, sizeof(host_buffer), &host_iosb);
+    if (status == NFSC_STATUS_SUCCESS) {
+        if (nfsc_xbox_abi_file_fs_size_from_host(&guest_buffer,
+                &host_buffer) != 0 ||
+            nfsc_guest_memory_copy_to(memory, guest_buffer_address,
+                &guest_buffer, sizeof(guest_buffer)) != NFSC_GUEST_ACCESS_OK) {
+            status = NFSC_STATUS_INVALID_PARAMETER;
+            host_iosb.information = 0;
+        } else {
+            host_iosb.information = sizeof(guest_buffer);
+        }
+    }
+    return write_guest_iosb(memory, guest_iosb_address, status,
+                            host_iosb.information);
+}
