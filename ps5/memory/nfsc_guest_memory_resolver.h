@@ -1,6 +1,7 @@
 #ifndef NFSC_GUEST_MEMORY_RESOLVER_H
 #define NFSC_GUEST_MEMORY_RESOLVER_H
 
+#include "nfsc_guest_memory.h"
 #include "nfsc_guest_memory_access.h"
 #include "nfsc_guest_ram_map.h"
 
