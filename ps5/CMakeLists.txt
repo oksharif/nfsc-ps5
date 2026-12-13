@@ -43,7 +43,10 @@ endif()
 include(CTest)
 add_library(nfsc_guest_memory_contract STATIC
     memory/nfsc_guest_memory.c
-    memory/nfsc_guest_memory_access.c)
+    memory/nfsc_guest_memory_access.c
+    memory/nfsc_guest_memory_resolver.c
+    memory/nfsc_guest_ram.c
+    memory/nfsc_guest_ram_map.c)
 target_include_directories(nfsc_guest_memory_contract PUBLIC
     "${CMAKE_CURRENT_LIST_DIR}/memory")
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
