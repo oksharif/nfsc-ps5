@@ -164,6 +164,90 @@ static nfsc_ntstatus guest_file_io(
     return write_guest_iosb(memory, guest_iosb_address, status, transferred);
 }
 
+typedef struct nfsc_guest_object_attributes32 {
+    uint32_t root_directory;
+    uint32_t object_name;
+    uint32_t attributes;
+} nfsc_guest_object_attributes32;
+
+typedef struct nfsc_guest_ansi_string32 {
+    uint16_t length;
+    uint16_t maximum_length;
+    uint32_t buffer;
+} nfsc_guest_ansi_string32;
+
+_Static_assert(sizeof(nfsc_guest_object_attributes32) == 12,
+               "Xbox OBJECT_ATTRIBUTES32 size");
+_Static_assert(sizeof(nfsc_guest_ansi_string32) == 8,
+               "Xbox ANSI_STRING32 size");
+
+nfsc_ntstatus nfsc_xbox_nt_create_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    uint32_t guest_handle_out, uint32_t desired_access,
+    uint32_t guest_object_attributes, uint32_t disposition,
+    uint32_t host_mode, uint32_t guest_iosb_address)
+{
+    nfsc_guest_object_attributes32 object_attributes;
+    nfsc_guest_ansi_string32 object_name;
+    nfsc_xbox_handle handle = 0;
+    nfsc_xbox_io_status_block host_iosb;
+    char path[NFSC_FS_PATH_CAPACITY];
+    nfsc_ntstatus status;
+
+    if (!fs || !memory || !guest_handle_out || !guest_object_attributes ||
+        !guest_iosb_address ||
+        !validate_guest_range(memory, guest_handle_out, sizeof(handle),
+            NFSC_GUEST_ACCESS_WRITE) ||
+        !validate_guest_range(memory, guest_iosb_address,
+            sizeof(nfsc_xbox_abi_io_status_block), NFSC_GUEST_ACCESS_WRITE))
+        return NFSC_STATUS_INVALID_PARAMETER;
+    if (!validate_guest_range(memory, guest_object_attributes,
+            sizeof(object_attributes), NFSC_GUEST_ACCESS_READ) ||
+        nfsc_guest_memory_copy_from(memory, &object_attributes,
+            guest_object_attributes, sizeof(object_attributes)) !=
+            NFSC_GUEST_ACCESS_OK)
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_INVALID_PARAMETER, 0);
+
+    /* Carbon's Xbox kernel contract uses ANSI_STRING, not UNICODE_STRING. */
+    if (object_attributes.root_directory != 0 ||
+        object_attributes.object_name == 0 ||
+        (object_attributes.attributes & ~UINT32_C(0x40)) != 0 ||
+        !validate_guest_range(memory, object_attributes.object_name,
+            sizeof(object_name), NFSC_GUEST_ACCESS_READ) ||
+        nfsc_guest_memory_copy_from(memory, &object_name,
+            object_attributes.object_name, sizeof(object_name)) !=
+            NFSC_GUEST_ACCESS_OK ||
+        object_name.length == 0 ||
+        object_name.length > object_name.maximum_length ||
+        object_name.length >= sizeof(path) ||
+        object_name.buffer == 0 ||
+        !validate_guest_range(memory, object_name.buffer, object_name.length,
+            NFSC_GUEST_ACCESS_READ) ||
+        nfsc_guest_memory_copy_from(memory, path, object_name.buffer,
+            object_name.length) != NFSC_GUEST_ACCESS_OK)
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_INVALID_PARAMETER, 0);
+
+    if (memchr(path, '\0', object_name.length) != NULL)
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_INVALID_PARAMETER, 0);
+    path[object_name.length] = '\0';
+
+    status = nfsc_xbox_nt_create_file(fs, &handle, path, desired_access,
+        disposition, host_mode & 0777u, &host_iosb);
+    if (status == NFSC_STATUS_SUCCESS) {
+        if (nfsc_guest_memory_copy_to(memory, guest_handle_out, &handle,
+                sizeof(handle)) != NFSC_GUEST_ACCESS_OK) {
+            (void)nfsc_xbox_nt_close(fs, handle);
+            return write_guest_iosb(memory, guest_iosb_address,
+                                    NFSC_STATUS_INVALID_PARAMETER, 0);
+        }
+    }
+    return write_guest_iosb(memory, guest_iosb_address, status,
+                            host_iosb.information);
+}
+
 nfsc_ntstatus nfsc_xbox_nt_read_file_guest(
     nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
     nfsc_xbox_handle handle, uint32_t guest_buffer_address,
