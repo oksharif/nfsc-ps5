@@ -210,7 +210,19 @@ int main(void)
     memcpy(&guest.bytes[400], &handle, sizeof(handle));
     memcpy(&guest.bytes[360], raw_thunks, sizeof(raw_thunks));
     assert(nfsc_xbox_nt_thunk_map_init(&thunk_map, &memory, 360, 4));
-    assert(thunk_map.ordinals[0] == NFSC_XBOX_ORD_NT_CLOSE);\n    assert(thunk_map.ordinals[2] == 1u);\n    assert(thunk_map.ordinals[3] == 0u);\n    /* The upstream runtime rewrites this table after capture. The immutable\n     * map must still route the original slot ordinal after that mutation. */\n    {\n        const uint32_t rewritten[4] = {\n            NFSC_XBOX_KERNEL_THUNK_VA_BASE,\n            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 4,\n            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 8, 0u\n        };\n        memcpy(&guest.bytes[360], rewritten, sizeof(rewritten));\n    }
+    assert(thunk_map.ordinals[0] == NFSC_XBOX_ORD_NT_CLOSE);
+    assert(thunk_map.ordinals[2] == 1u);
+    assert(thunk_map.ordinals[3] == 0u);
+    /* The upstream runtime rewrites this table after capture. The immutable
+     * map must still route the original slot ordinal after that mutation. */
+    {
+        const uint32_t rewritten[4] = {
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE,
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 4,
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 8, 0u
+        };
+        memcpy(&guest.bytes[360], rewritten, sizeof(rewritten));
+    }
     {
         size_t thunk_arg_count = 0;
         assert(nfsc_xbox_nt_thunk_argument_count(&thunk_map,
@@ -228,12 +240,17 @@ int main(void)
         NFSC_STATUS_INVALID_PARAMETER);
     assert(nfsc_xbox_nt_dispatch_synthetic_thunk(&fs, &memory,
         &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE + 8, 400, 1) ==
+        NFSC_STATUS_NOT_IMPLEMENTED);
+    assert(nfsc_xbox_nt_dispatch_synthetic_thunk(&fs, &memory,
+        &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE + 16, 400, 1) ==
         NFSC_STATUS_INVALID_PARAMETER);
     {
         size_t thunk_arg_count = 77;
         assert(!nfsc_xbox_nt_thunk_argument_count(&thunk_map,
             NFSC_XBOX_KERNEL_THUNK_VA_BASE + 8, &thunk_arg_count));
         assert(thunk_arg_count == 77);
+        assert(!nfsc_xbox_nt_thunk_argument_count(&thunk_map,
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 12, &thunk_arg_count));
     }
     /* Exercise the exact void(void) callback contract used by RECOMP_ICALL.
      * The guest stack starts at the synthetic return address; the adapter
