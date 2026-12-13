@@ -1,4 +1,4 @@
-#include "nfsc_xbox_nt_thunk.h"
+#include "nfsc_xbox_nt_recomp_adapter.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -234,6 +234,38 @@ int main(void)
         assert(!nfsc_xbox_nt_thunk_argument_count(&thunk_map,
             NFSC_XBOX_KERNEL_THUNK_VA_BASE + 8, &thunk_arg_count));
         assert(thunk_arg_count == 77);
+    }
+    /* Exercise the exact void(void) callback contract used by RECOMP_ICALL.
+     * The guest stack starts at the synthetic return address; the adapter
+     * consumes it, reads NtClose's one argument, and writes NTSTATUS to EAX. */
+    memset(dispatch_args, 0, sizeof(dispatch_args));
+    dispatch_args[0] = 4;
+    dispatch_args[1] = NFSC_GENERIC_READ;
+    dispatch_args[2] = 40;
+    dispatch_args[3] = 8;
+    dispatch_args[5] = 0x20;
+    assert(nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_OPEN_FILE, dispatch_args, 6) == NFSC_STATUS_SUCCESS);
+    memcpy(&handle, &guest.bytes[4], sizeof(handle));
+    memcpy(&guest.bytes[400], &(uint32_t){ 0x12345678u }, 4);
+    memcpy(&guest.bytes[404], &handle, sizeof(handle));
+    {
+        uint32_t guest_esp = 400;
+        uint32_t guest_eax = UINT32_MAX;
+        nfsc_xbox_nt_recomp_context recomp_context = {
+            &fs, &memory, &thunk_map, &guest_esp, &guest_eax
+        };
+        nfsc_xbox_nt_recomp_fn callback;
+        assert(nfsc_xbox_nt_recomp_bind(&recomp_context));
+        callback = nfsc_xbox_nt_recomp_lookup_kernel(
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE);
+        assert(callback != NULL);
+        callback();
+        assert(guest_esp == 404);
+        assert(guest_eax == (uint32_t)NFSC_STATUS_SUCCESS);
+        nfsc_xbox_nt_recomp_unbind();
+        assert(nfsc_xbox_nt_recomp_lookup_kernel(
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE) == NULL);
     }
     nfsc_xbox_fs_destroy(&fs);
     assert(unlink(file_path) == 0);
