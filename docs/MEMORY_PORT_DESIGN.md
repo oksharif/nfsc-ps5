@@ -210,6 +210,14 @@ The pinned Carbon runtime template at `655ec76ccec0756a00ee017b099f89461f496f82`
 
 The portable bridge now adds `nfsc_xbox_nt_thunk_argument_count` and `nfsc_xbox_nt_dispatch_synthetic_thunk_auto`. They resolve the synthetic slot to its original ordinal, derive the audited argument count (1/2/5/6/8/9), and dispatch without a second, caller-maintained ordinal/count table. Tests cover known and unsupported thunk slots and malformed targets.
 
+
+
+### Portable RECOMP_ICALL-compatible callback shim
+
+A separate adapter now implements the exact `void (*)(void)` callback shape expected by the pinned runtime. Each recompiler thread binds its own context containing the filesystem, guest-memory resolver, thunk map, and pointers to that thread's guest ESP/EAX registers. Its lookup function returns a callback only for a known, supported synthetic file thunk. When invoked, the callback consumes the guest return-address dword, dispatches from the resulting ESP, and writes the NTSTATUS into guest EAX. The callback context is thread-local, so separate guest threads do not share pending thunk targets.
+
+The host integration test calls this function pointer exactly as `RECOMP_ABI_CALL` does and verifies ESP advancement, EAX status, and that lookup fails after unbinding. This proves the portable callback contract, not integration with the upstream runtime binary.
+
 **Still not connected to the Carbon runtime:** this repository does not contain the pinned recompiler's `recomp_types.h`, `recomp_lookup_kernel` implementation, or its thread-local register definitions. The remaining platform-side callback must bind the live `fs`, guest-memory resolver and thunk map, advance `g_esp` by exactly 4 for the synthetic return address, call the auto-dispatch entry point, and store the returned status in `g_eax`. It must be registered before recompiled game code starts. This commit makes the ordinal/argument contract deterministic but does not claim that Carbon's `RECOMP_ICALL` invokes it.
 
 The `NtCreateFile` argument adapter rejects `FILE_NO_INTERMEDIATE_BUFFERING` because its alignment contract is not implemented; it does not silently treat that option as a no-op. `FILE_SYNCHRONOUS_IO_ALERT`, `FILE_SYNCHRONOUS_IO_NONALERT` and `FILE_NON_DIRECTORY_FILE` are accepted in the current synchronous-file subset. ShareAccess is parsed but not arbitrated.
