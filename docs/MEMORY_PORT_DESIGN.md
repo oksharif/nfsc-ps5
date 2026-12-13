@@ -196,6 +196,22 @@ The dispatcher validates argument counts and preserves the actual argument order
 The dispatcher is a callable portable component and is covered by host integration tests. **It is not yet hooked into Carbon's `RECOMP_ICALL` synthetic-thunk path**; that requires the PS5 runtime to supply the current guest stack arguments and resolver context, and to return the NTSTATUS in the emulated EAX register.
 
 
+
+
+## RECOMP_ICALL contract audit and stack-count adapter
+
+The pinned Carbon runtime template at `655ec76ccec0756a00ee017b099f89461f496f82` confirms the exact integration shape:
+
+- `recomp_func_t` is `void (*)(void)`; `recomp_lookup_kernel(uint32_t xbox_va)` returns that callback type.
+- `RECOMP_ICALL` checks manual overrides, generated code, then `recomp_lookup_kernel`, and invokes a resolved target through `RECOMP_ABI_CALL(_va, _fn)`.
+- The translated call has already pushed its guest return VA. A kernel callback must consume that 4-byte return slot before reading arguments at `g_esp`; `STACK_ARG(0)` therefore corresponds to the ESP value after that increment.
+- The callback communicates NTSTATUS through the thread-local guest `g_eax`. It must not return a host C value as the guest result.
+- `RECOMP_ABI_CALL` itself does not pop the guest return address or translate the stack; that is the callee bridge's responsibility.
+
+The portable bridge now adds `nfsc_xbox_nt_thunk_argument_count` and `nfsc_xbox_nt_dispatch_synthetic_thunk_auto`. They resolve the synthetic slot to its original ordinal, derive the audited argument count (1/2/5/6/8/9), and dispatch without a second, caller-maintained ordinal/count table. Tests cover known and unsupported thunk slots and malformed targets.
+
+**Still not connected to the Carbon runtime:** this repository does not contain the pinned recompiler's `recomp_types.h`, `recomp_lookup_kernel` implementation, or its thread-local register definitions. The remaining platform-side callback must bind the live `fs`, guest-memory resolver and thunk map, advance `g_esp` by exactly 4 for the synthetic return address, call the auto-dispatch entry point, and store the returned status in `g_eax`. It must be registered before recompiled game code starts. This commit makes the ordinal/argument contract deterministic but does not claim that Carbon's `RECOMP_ICALL` invokes it.
+
 The `NtCreateFile` argument adapter rejects `FILE_NO_INTERMEDIATE_BUFFERING` because its alignment contract is not implemented; it does not silently treat that option as a no-op. `FILE_SYNCHRONOUS_IO_ALERT`, `FILE_SYNCHRONOUS_IO_NONALERT` and `FILE_NON_DIRECTORY_FILE` are accepted in the current synchronous-file subset. ShareAccess is parsed but not arbitrated.
 
 
