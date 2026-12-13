@@ -520,9 +520,9 @@ nfsc_ntstatus nfsc_xbox_nt_query_full_attributes_file_guest(
             NFSC_GUEST_ACCESS_OK)
         return NFSC_STATUS_INVALID_PARAMETER;
 
-    if (memchr(path, '\\0', name.length) != NULL)
+    if (memchr(path, '\0', name.length) != NULL)
         return NFSC_STATUS_INVALID_PARAMETER;
-    path[name.length] = '\\0';
+    path[name.length] = '\0';
 
     rc = nfsc_xbox_fs_stat(fs, path, &info);
     if (rc < 0)
