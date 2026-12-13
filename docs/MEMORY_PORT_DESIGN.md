@@ -203,3 +203,15 @@ A stack-entry variant, `nfsc_xbox_nt_dispatch_file_stack`, now copies up to nine
 
 
 The resolver also keeps the Xbox null page unmapped: guest addresses below `0x1000` are rejected even though the primary RAM backing begins at offset zero. The resolver test now covers that guard alongside primary and mirror-window address selection.
+
+
+## Synthetic kernel thunk routing
+
+A final routing layer now connects the XBE import table format to the file ordinal dispatcher:
+
+- The thunk-map initializer reads the guest XBE kernel thunk table through the safe guest-memory API before the runtime rewrites its entries.
+- It decodes the XBE ordinal flag (`0x80000000`) and records the ordinal per slot, retaining zero slots as unexported.
+- Synthetic targets use the audited Carbon convention `0xFE000000 + slot * 4`; unaligned targets and out-of-range slots are rejected.
+- The thunk entry point resolves the slot to its original ordinal, copies arguments from guest ESP, and dispatches to the NT file wrapper.
+
+Host integration tests now exercise the full route from a synthetic `NtClose` thunk VA through an XBE ordinal-table entry and guest stack argument to the host file handle close. This is the runtime-facing adapter seam, but the actual recompiler's `RECOMP_ICALL` must still call this entry point and supply its live stack, memory resolver and initialized ordinal map. That last hookup is not yet in the port.
