@@ -191,7 +191,11 @@ int main(void)
     assert(nfsc_xbox_nt_dispatch_file(&fs, &memory,
         NFSC_XBOX_ORD_NT_CLOSE, dispatch_args, 1) == NFSC_STATUS_SUCCESS);
 
-    /* NtOpenFile ordinal 202 is NtCreateFile with FILE_OPEN disposition. */
+    /* NtOpenFile ordinal 202 is NtCreateFile with FILE_OPEN disposition.
+     * Earlier query/IOSB tests reused these guest scratch addresses. */
+    memcpy(&guest.bytes[40], &oa, sizeof(oa));
+    memcpy(&guest.bytes[64], &ansi, sizeof(ansi));
+    memcpy(&guest.bytes[80], "D:\\asset.bin", 12);
     memset(dispatch_args, 0, sizeof(dispatch_args));
     dispatch_args[0] = 4;
     dispatch_args[1] = NFSC_GENERIC_READ;
