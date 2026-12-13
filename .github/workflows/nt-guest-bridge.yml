@@ -1,0 +1,37 @@
+name: Xbox NT guest bridge
+
+on:
+  push:
+    branches: [dev/ps5-port]
+    paths:
+      - "ps5/bridge/**"
+      - "ps5/host/**"
+      - "ps5/memory/**"
+      - ".github/workflows/nt-guest-bridge.yml"
+  pull_request:
+    paths:
+      - "ps5/bridge/**"
+      - "ps5/host/**"
+      - "ps5/memory/**"
+      - ".github/workflows/nt-guest-bridge.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Build NT bridge and run host contracts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S ps5/bridge -B build/bridge -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build build/bridge --parallel 2
+
+      - name: Run tests
+        run: ctest --test-dir build/bridge --output-on-failure
