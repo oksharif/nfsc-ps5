@@ -1,4 +1,4 @@
-#include "nfsc_xbox_nt_dispatch.h"
+#include "nfsc_xbox_nt_thunk.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -40,6 +40,8 @@ int main(void)
     nfsc_xbox_abi_io_status_block iosb;
     nfsc_ntstatus status;
     uint32_t dispatch_args[9] = {0};
+    uint32_t raw_thunks[2] = { 0x800000BBu, 0x800000BEu };
+    nfsc_xbox_nt_thunk_map thunk_map;
     nfsc_xbox_handle handle = 0;
     struct guest_oa { uint32_t root, name, attributes; } oa = { 0, 64, 0x40 };
     struct guest_ansi { uint16_t length, maximum; uint32_t buffer; } ansi = { 12, 12, 80 };
@@ -206,10 +208,18 @@ int main(void)
         NFSC_XBOX_ORD_NT_OPEN_FILE, dispatch_args, 6) == NFSC_STATUS_SUCCESS);
     memcpy(&handle, &guest.bytes[4], sizeof(handle));
     memcpy(&guest.bytes[400], &handle, sizeof(handle));
-    assert(nfsc_xbox_nt_dispatch_file_stack(&fs, &memory,
-        NFSC_XBOX_ORD_NT_CLOSE, 400, 1) == NFSC_STATUS_SUCCESS);
-    assert(nfsc_xbox_nt_dispatch_file_stack(&fs, &memory,
-        NFSC_XBOX_ORD_NT_CLOSE, 511, 1) == NFSC_STATUS_INVALID_PARAMETER);
+    memcpy(&guest.bytes[360], raw_thunks, sizeof(raw_thunks));
+    assert(nfsc_xbox_nt_thunk_map_init(&thunk_map, &memory, 360, 2));
+    assert(thunk_map.ordinals[0] == NFSC_XBOX_ORD_NT_CLOSE);
+    assert(nfsc_xbox_nt_dispatch_synthetic_thunk(&fs, &memory,
+        &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE, 400, 1) ==
+        NFSC_STATUS_SUCCESS);
+    assert(nfsc_xbox_nt_dispatch_synthetic_thunk(&fs, &memory,
+        &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE + 1, 400, 1) ==
+        NFSC_STATUS_INVALID_PARAMETER);
+    assert(nfsc_xbox_nt_dispatch_synthetic_thunk(&fs, &memory,
+        &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE + 8, 400, 1) ==
+        NFSC_STATUS_INVALID_PARAMETER);
     nfsc_xbox_fs_destroy(&fs);
     assert(unlink(file_path) == 0);
     assert(rmdir(game) == 0);
