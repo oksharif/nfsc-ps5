@@ -114,3 +114,18 @@ The portable memory layer now includes `nfsc_guest_memory_access`. It accepts a 
 - The portable test resolver forces small mapping spans and verifies split copies, unmapped tails, read/write permission failures, zero-length copies and 32-bit address overflow.
 
 This is deliberately an access contract, not yet a production resolver. No Xbox guest address is cast to a host pointer, and no PS5 VM mapping is assumed. The next integration step is a concrete resolver backed by the PS5 RAM/mirror map plus committed extended-VMA regions, followed by ABI bridge entry points that copy guest structures through this interface. The NT file adapter is not yet dispatched through the recompiled kernel import table.
+
+
+## Guest-facing NT query bridge (initial integration)
+
+A first guest-facing bridge now connects the NT file adapter to the validated guest-memory copy API:
+
+- `NtQueryInformationFile` guest wrapper supports Basic (4), Standard (5), Position (14) and NetworkOpen (34) information classes.
+- `NtQueryVolumeInformationFile` guest wrapper supports Size (3).
+- Host-side adapter structures are populated in local storage, converted field-by-field to the explicit Xbox ABI structures, and copied to guest addresses only through the resolver.
+- Guest IOSBs are written as the 8-byte Xbox structure. The reported `Information` byte count is the guest ABI structure size, not the host adapter structure size.
+- Short guest buffers, unsupported classes, conversion errors, unmapped output buffers and invalid IOSB destinations fail without casting guest addresses to host pointers.
+
+The bridge is compiled as a separate library and is included in the PS5 target graph. Host CI currently verifies that it builds alongside all existing filesystem and memory contract tests.
+
+**Important boundary:** this is not yet a registered Xbox kernel export/ordinal dispatcher. A concrete PS5 guest-memory resolver is still required, and the bridge does not yet cover guest path strings, read/write buffers, create/close arguments, asynchronous I/O or all kernel file APIs. The actual recompiled Carbon kernel import table has not been wired to these wrappers.
