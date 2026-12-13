@@ -83,12 +83,14 @@ static nfsc_ntstatus guest_file_io(
         ? NFSC_GUEST_ACCESS_READ : NFSC_GUEST_ACCESS_WRITE;
 
     if (!fs || !memory || !guest_iosb_address ||
-        (length && !guest_buffer_address) ||
         !validate_guest_range(memory, guest_iosb_address,
-            sizeof(nfsc_xbox_abi_io_status_block), NFSC_GUEST_ACCESS_WRITE) ||
+            sizeof(nfsc_xbox_abi_io_status_block), NFSC_GUEST_ACCESS_WRITE))
+        return NFSC_STATUS_INVALID_PARAMETER;
+    if ((length && !guest_buffer_address) ||
         !validate_guest_range(memory, guest_buffer_address, length,
             buffer_access))
-        return NFSC_STATUS_INVALID_PARAMETER;
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_INVALID_PARAMETER, 0);
 
     if (guest_offset_address) {
         if (!validate_guest_range(memory, guest_offset_address,
