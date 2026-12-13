@@ -102,3 +102,15 @@ The existing PS5 reference compatibility layer is a source of implementation pat
 ## Exit criteria
 
 Memory support is not complete until the guest allocator semantics pass the test plan, PS5 host backing is proven on the target, and Carbon's RAM mirrors, XBE sections, extended VMA and GPU apertures can coexist without overlap or access faults.
+
+
+## Implemented guest-copy boundary (host-tested; resolver still platform-owned)
+
+The portable memory layer now includes `nfsc_guest_memory_access`. It accepts a 32-bit guest address and copies data only after a resolver callback validates the mapping and requested access permission. Copies are split at resolver-provided contiguous-span boundaries, so a structure may safely cross adjacent guest mappings without assuming one contiguous host pointer.
+
+- `copy_from` requires guest read permission; `copy_to` requires guest write permission.
+- The resolver returns a host span and its valid contiguous length; null, zero-length, oversized spans and unmapped ranges fail closed.
+- The complete guest address interval is checked in 64-bit arithmetic before any resolver call.
+- The portable test resolver forces small mapping spans and verifies split copies, unmapped tails, read/write permission failures, zero-length copies and 32-bit address overflow.
+
+This is deliberately an access contract, not yet a production resolver. No Xbox guest address is cast to a host pointer, and no PS5 VM mapping is assumed. The next integration step is a concrete resolver backed by the PS5 RAM/mirror map plus committed extended-VMA regions, followed by ABI bridge entry points that copy guest structures through this interface. The NT file adapter is not yet dispatched through the recompiled kernel import table.
