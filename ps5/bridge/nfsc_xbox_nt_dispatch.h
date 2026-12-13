@@ -24,6 +24,10 @@ enum nfsc_xbox_nt_file_ordinal {
 /* Dispatch one synchronous file-kernel export. args contains 32-bit Xbox
  * stack arguments in declaration order. arg_count must match the export ABI.
  * Event/APC-based asynchronous I/O is explicitly unsupported. */
+nfsc_ntstatus nfsc_xbox_nt_dispatch_file_stack(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    uint32_t ordinal, uint32_t guest_esp, size_t arg_count);
+
 nfsc_ntstatus nfsc_xbox_nt_dispatch_file(
     nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
     uint32_t ordinal, const uint32_t *args, size_t arg_count);
