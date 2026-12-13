@@ -159,3 +159,12 @@ The guest bridge now also exposes synchronous `NtReadFile` and `NtWriteFile` wra
 - Host integration tests verify explicit-offset write/read round-trips, IOSB status/counts and rejection of an invalid guest buffer range.
 
 The bridge remains synchronous and does not implement Event/APC/Key semantics, asynchronous completion, cancellation or guest kernel dispatch. Mapping lifetime must remain stable for the duration of a call; the current resolver registry requires external synchronization with VMA removal.
+
+
+## Guest OBJECT_ATTRIBUTES / NtCreateFile bridge
+
+The first guest-facing create path is implemented against the Carbon Xbox kernel contract. The pinned source defines `OBJECT_ATTRIBUTES` with a 32-bit root handle, a pointer to an 8-byte `ANSI_STRING`, and 32-bit attributes; it does **not** use a Unicode path descriptor for this API.
+
+The bridge copies and validates those guest structures, rejects non-null root-directory handles and unsupported object-attribute bits, copies the counted ANSI path into bounded local storage, and then calls the existing rooted/symlink-safe host NT file adapter. On success it writes the opaque 32-bit adapter handle to the guest output address and writes the guest 8-byte IOSB. If writing the handle fails after open, it closes the just-created host handle.
+
+The host integration test now creates the file through guest `OBJECT_ATTRIBUTES`, then queries metadata and performs guest-buffer read/write operations. This is still a synchronous subset: share-access arbitration, allocation-size semantics, EA buffers, full create options, case-insensitive lookup and kernel ordinal dispatch are not implemented. The path bytes are treated as the current Xbox ANSI path contract and are not transcoded.
