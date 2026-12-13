@@ -1,4 +1,4 @@
-#include "nfsc_xbox_nt_bridge.h"
+#include "nfsc_xbox_nt_dispatch.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -39,6 +39,7 @@ int main(void)
     nfsc_xbox_abi_file_fs_size_information volume;
     nfsc_xbox_abi_io_status_block iosb;
     nfsc_ntstatus status;
+    uint32_t dispatch_args[9] = {0};
     nfsc_xbox_handle handle = 0;
     struct guest_oa { uint32_t root, name, attributes; } oa = { 0, 64, 0x40 };
     struct guest_ansi { uint16_t length, maximum; uint32_t buffer; } ansi = { 12, 12, 80 };
@@ -61,17 +62,26 @@ int main(void)
     memcpy(&guest.bytes[40], &oa, sizeof(oa));
     memcpy(&guest.bytes[64], &ansi, sizeof(ansi));
     memcpy(&guest.bytes[80], "D:\\asset.bin", 12);
-    status = nfsc_xbox_nt_create_file_guest(&fs, &memory, 4,
-        NFSC_GENERIC_READ | NFSC_GENERIC_WRITE, 40,
-        NFSC_FILE_OPEN, 0600, 8);
+    dispatch_args[0] = 4;
+    dispatch_args[1] = NFSC_GENERIC_READ | NFSC_GENERIC_WRITE;
+    dispatch_args[2] = 40;
+    dispatch_args[3] = 8;
+    dispatch_args[7] = NFSC_FILE_OPEN;
+    dispatch_args[8] = 0x20; /* FILE_SYNCHRONOUS_IO_NONALERT */
+    status = nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_CREATE_FILE, dispatch_args, 9);
     assert(status == NFSC_STATUS_SUCCESS);
     memcpy(&handle, &guest.bytes[4], sizeof(handle));
     memcpy(&iosb, &guest.bytes[8], sizeof(iosb));
     assert(handle != 0 && iosb.status_or_pointer == NFSC_STATUS_SUCCESS);
 
-    status = nfsc_xbox_nt_query_information_file_guest(&fs, &memory,
-        handle, NFSC_FILE_STANDARD_INFORMATION, 64,
-        sizeof(standard), 8);
+    dispatch_args[0] = handle;
+    dispatch_args[1] = 8;
+    dispatch_args[2] = 64;
+    dispatch_args[3] = sizeof(standard);
+    dispatch_args[4] = NFSC_FILE_STANDARD_INFORMATION;
+    status = nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_QUERY_INFORMATION_FILE, dispatch_args, 5);
     assert(status == NFSC_STATUS_SUCCESS);
     memcpy(&standard, &guest.bytes[64], sizeof(standard));
     memcpy(&iosb, &guest.bytes[8], sizeof(iosb));
@@ -80,9 +90,13 @@ int main(void)
     assert(iosb.status_or_pointer == NFSC_STATUS_SUCCESS);
     assert(iosb.information == sizeof(standard));
 
-    status = nfsc_xbox_nt_query_volume_information_file_guest(&fs, &memory,
-        handle, NFSC_FILE_FS_SIZE_INFORMATION, 128,
-        sizeof(volume), 16);
+    dispatch_args[0] = handle;
+    dispatch_args[1] = 16;
+    dispatch_args[2] = 128;
+    dispatch_args[3] = sizeof(volume);
+    dispatch_args[4] = NFSC_FILE_FS_SIZE_INFORMATION;
+    status = nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_QUERY_VOLUME_INFORMATION_FILE, dispatch_args, 5);
     assert(status == NFSC_STATUS_SUCCESS);
     memcpy(&volume, &guest.bytes[128], sizeof(volume));
     memcpy(&iosb, &guest.bytes[16], sizeof(iosb));
@@ -104,16 +118,26 @@ int main(void)
     /* Exercise guest-buffer write/read with an explicit 64-bit offset. */
     memcpy(&guest.bytes[120], &(int64_t){ 6 }, sizeof(int64_t));
     memcpy(&guest.bytes[256], "RACE", 4);
-    status = nfsc_xbox_nt_write_file_guest(&fs, &memory, handle,
-        256, 4, 120, 24);
+    dispatch_args[0] = handle;
+    dispatch_args[1] = dispatch_args[2] = dispatch_args[3] = 0;
+    dispatch_args[4] = 24;
+    dispatch_args[5] = 256;
+    dispatch_args[6] = 4;
+    dispatch_args[7] = 120;
+    status = nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_WRITE_FILE, dispatch_args, 8);
     assert(status == NFSC_STATUS_SUCCESS);
     memcpy(&iosb, &guest.bytes[24], sizeof(iosb));
     assert(iosb.status_or_pointer == NFSC_STATUS_SUCCESS);
     assert(iosb.information == 4);
 
     memset(&guest.bytes[320], 0, 4);
-    status = nfsc_xbox_nt_read_file_guest(&fs, &memory, handle,
-        320, 4, 120, 32);
+    dispatch_args[4] = 32;
+    dispatch_args[5] = 320;
+    dispatch_args[6] = 4;
+    dispatch_args[7] = 120;
+    status = nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_READ_FILE, dispatch_args, 8);
     assert(status == NFSC_STATUS_SUCCESS);
     assert(memcmp(&guest.bytes[320], "RACE", 4) == 0);
     memcpy(&iosb, &guest.bytes[32], sizeof(iosb));
@@ -129,8 +153,13 @@ int main(void)
 
     /* Guest set-position, set-EOF, flush and close paths. */
     memcpy(&guest.bytes[120], &(int64_t){ 2 }, sizeof(int64_t));
-    status = nfsc_xbox_nt_set_information_file_guest(&fs, &memory,
-        handle, NFSC_FILE_POSITION_INFORMATION, 120, 8, 40);
+    dispatch_args[0] = handle;
+    dispatch_args[1] = 40;
+    dispatch_args[2] = 120;
+    dispatch_args[3] = 8;
+    dispatch_args[4] = NFSC_FILE_POSITION_INFORMATION;
+    status = nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_SET_INFORMATION_FILE, dispatch_args, 5);
     assert(status == NFSC_STATUS_SUCCESS);
     memcpy(&iosb, &guest.bytes[40], sizeof(iosb));
     assert(iosb.information == 8);
@@ -145,17 +174,36 @@ int main(void)
     }
 
     memcpy(&guest.bytes[120], &(int64_t){ 8 }, sizeof(int64_t));
-    status = nfsc_xbox_nt_set_information_file_guest(&fs, &memory,
-        handle, NFSC_FILE_END_OF_FILE_INFORMATION, 120, 8, 40);
+    dispatch_args[4] = NFSC_FILE_END_OF_FILE_INFORMATION;
+    status = nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_SET_INFORMATION_FILE, dispatch_args, 5);
     assert(status == NFSC_STATUS_SUCCESS);
 
-    status = nfsc_xbox_nt_flush_buffers_file_guest(&fs, &memory,
-        handle, 48);
+    dispatch_args[0] = handle;
+    dispatch_args[1] = 48;
+    status = nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_FLUSH_BUFFERS_FILE, dispatch_args, 2);
     assert(status == NFSC_STATUS_SUCCESS);
     memcpy(&iosb, &guest.bytes[48], sizeof(iosb));
     assert(iosb.status_or_pointer == NFSC_STATUS_SUCCESS);
 
-    assert(nfsc_xbox_nt_close_guest(&fs, handle) == NFSC_STATUS_SUCCESS);
+    dispatch_args[0] = handle;
+    assert(nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_CLOSE, dispatch_args, 1) == NFSC_STATUS_SUCCESS);
+
+    /* NtOpenFile ordinal 202 is NtCreateFile with FILE_OPEN disposition. */
+    memset(dispatch_args, 0, sizeof(dispatch_args));
+    dispatch_args[0] = 4;
+    dispatch_args[1] = NFSC_GENERIC_READ;
+    dispatch_args[2] = 40;
+    dispatch_args[3] = 8;
+    dispatch_args[5] = 0x20;
+    assert(nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_OPEN_FILE, dispatch_args, 6) == NFSC_STATUS_SUCCESS);
+    memcpy(&handle, &guest.bytes[4], sizeof(handle));
+    dispatch_args[0] = handle;
+    assert(nfsc_xbox_nt_dispatch_file(&fs, &memory,
+        NFSC_XBOX_ORD_NT_CLOSE, dispatch_args, 1) == NFSC_STATUS_SUCCESS);
     nfsc_xbox_fs_destroy(&fs);
     assert(unlink(file_path) == 0);
     assert(rmdir(game) == 0);
