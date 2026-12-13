@@ -219,9 +219,9 @@ int main(void)
         assert(nfsc_xbox_nt_dispatch_synthetic_thunk_auto(&fs, &memory,
             &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE, 400) ==
             NFSC_STATUS_SUCCESS);
-        assert(!nfsc_xbox_nt_thunk_argument_count(&thunk_map,
-            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 4, &thunk_arg_count) == 0 ||
-            thunk_arg_count == 9);
+        assert(nfsc_xbox_nt_thunk_argument_count(&thunk_map,
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 4, &thunk_arg_count));
+        assert(thunk_arg_count == 9);
     }
     assert(nfsc_xbox_nt_dispatch_synthetic_thunk(&fs, &memory,
         &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE + 1, 400, 1) ==
