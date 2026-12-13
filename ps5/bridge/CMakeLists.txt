@@ -14,7 +14,8 @@ endif()
 add_library(nfsc_xbox_guest_bridge STATIC
     nfsc_xbox_nt_bridge.c
     nfsc_xbox_nt_dispatch.c
-    nfsc_xbox_nt_thunk.c)
+    nfsc_xbox_nt_thunk.c
+    nfsc_xbox_nt_recomp_adapter.c)
 target_include_directories(nfsc_xbox_guest_bridge PUBLIC
     "${CMAKE_CURRENT_LIST_DIR}")
 target_compile_features(nfsc_xbox_guest_bridge PUBLIC c_std_11)
