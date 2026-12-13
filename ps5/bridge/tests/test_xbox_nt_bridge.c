@@ -57,7 +57,7 @@ int main(void)
 
     assert(nfsc_xbox_fs_init(&fs, game, save) == 0);
     assert(nfsc_xbox_nt_create_file(&fs, &handle, "D:\\asset.bin",
-        NFSC_GENERIC_READ, NFSC_FILE_OPEN, 0600, &io) == NFSC_STATUS_SUCCESS);
+        NFSC_GENERIC_READ | NFSC_GENERIC_WRITE, NFSC_FILE_OPEN, 0600, &io) == NFSC_STATUS_SUCCESS);
 
     status = nfsc_xbox_nt_query_information_file_guest(&fs, &memory,
         handle, NFSC_FILE_STANDARD_INFORMATION, 64,
@@ -90,6 +90,32 @@ int main(void)
     status = nfsc_xbox_nt_query_information_file_guest(&fs, &memory,
         handle, 99, 64, sizeof(standard), 8);
     assert(status == NFSC_STATUS_NOT_IMPLEMENTED);
+
+    /* Exercise guest-buffer write/read with an explicit 64-bit offset. */
+    memcpy(&guest.bytes[40], &(int64_t){ 6 }, sizeof(int64_t));
+    memcpy(&guest.bytes[256], "RACE", 4);
+    status = nfsc_xbox_nt_write_file_guest(&fs, &memory, handle,
+        256, 4, 40, 24);
+    assert(status == NFSC_STATUS_SUCCESS);
+    memcpy(&iosb, &guest.bytes[24], sizeof(iosb));
+    assert(iosb.status_or_pointer == NFSC_STATUS_SUCCESS);
+    assert(iosb.information == 4);
+
+    memset(&guest.bytes[320], 0, 4);
+    status = nfsc_xbox_nt_read_file_guest(&fs, &memory, handle,
+        320, 4, 40, 32);
+    assert(status == NFSC_STATUS_SUCCESS);
+    assert(memcmp(&guest.bytes[320], "RACE", 4) == 0);
+    memcpy(&iosb, &guest.bytes[32], sizeof(iosb));
+    assert(iosb.status_or_pointer == NFSC_STATUS_SUCCESS);
+    assert(iosb.information == 4);
+
+    status = nfsc_xbox_nt_read_file_guest(&fs, &memory, handle,
+        500, 20, 0, 32);
+    assert(status == NFSC_STATUS_INVALID_PARAMETER);
+    memcpy(&iosb, &guest.bytes[32], sizeof(iosb));
+    assert(iosb.status_or_pointer == NFSC_STATUS_INVALID_PARAMETER);
+    assert(iosb.information == 0);
 
     assert(nfsc_xbox_nt_close(&fs, handle) == NFSC_STATUS_SUCCESS);
     nfsc_xbox_fs_destroy(&fs);
