@@ -42,7 +42,8 @@ endif()
 # It can be built and tested on a normal development host without the PS5 SDK.
 include(CTest)
 add_library(nfsc_guest_memory_contract STATIC
-    memory/nfsc_guest_memory.c)
+    memory/nfsc_guest_memory.c
+    memory/nfsc_guest_memory_access.c)
 target_include_directories(nfsc_guest_memory_contract PUBLIC
     "${CMAKE_CURRENT_LIST_DIR}/memory")
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
@@ -52,6 +53,13 @@ if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
         nfsc_guest_memory_contract)
     add_test(NAME nfsc_guest_memory_contract
         COMMAND nfsc_guest_memory_tests)
+
+    add_executable(nfsc_guest_memory_access_tests
+        memory/tests/test_guest_memory_access.c)
+    target_link_libraries(nfsc_guest_memory_access_tests PRIVATE
+        nfsc_guest_memory_contract)
+    add_test(NAME nfsc_guest_memory_access_contract
+        COMMAND nfsc_guest_memory_access_tests)
 endif()
 
 # Keep the target graph explicit while PS5 host adapters are implemented.
