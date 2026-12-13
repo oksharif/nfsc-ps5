@@ -24,12 +24,24 @@ int nfsc_xbox_nt_thunk_map_init(
     const nfsc_guest_memory_access_context *memory,
     uint32_t guest_thunk_table, uint32_t slot_count);
 
+/* Return the exact stack-argument count for a supported file export. Returns
+ * 0 for an unknown/unimplemented ordinal or malformed synthetic target. */
+int nfsc_xbox_nt_thunk_argument_count(
+    const nfsc_xbox_nt_thunk_map *map, uint32_t synthetic_target,
+    size_t *arg_count);
+
 /* Route a synthetic kernel thunk VA to the file-export dispatcher. guest_esp
  * must point at argument zero, after the synthetic call return was consumed. */
 nfsc_ntstatus nfsc_xbox_nt_dispatch_synthetic_thunk(
     nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
     const nfsc_xbox_nt_thunk_map *map, uint32_t synthetic_target,
     uint32_t guest_esp, size_t arg_count);
+
+/* Same route, deriving the stack argument count from the audited ordinal map. */
+nfsc_ntstatus nfsc_xbox_nt_dispatch_synthetic_thunk_auto(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    const nfsc_xbox_nt_thunk_map *map, uint32_t synthetic_target,
+    uint32_t guest_esp);
 
 #ifdef __cplusplus
 }
