@@ -6,6 +6,7 @@ include(CTest)
 add_library(nfsc_guest_memory_contract STATIC
     nfsc_guest_memory.c
     nfsc_guest_memory_access.c
+    nfsc_guest_memory_resolver.c
     nfsc_guest_memory_host.c
     nfsc_guest_ram.c
     nfsc_guest_ram_map.c)
@@ -43,4 +44,13 @@ if(BUILD_TESTING)
     target_link_libraries(nfsc_guest_ram_map_tests PRIVATE
         nfsc_guest_memory_contract)
     add_test(NAME guest_ram_map_lifecycle COMMAND nfsc_guest_ram_map_tests)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(nfsc_guest_memory_resolver_tests
+        tests/test_guest_memory_resolver.c)
+    target_link_libraries(nfsc_guest_memory_resolver_tests PRIVATE
+        nfsc_guest_memory_contract)
+    add_test(NAME guest_memory_resolver_contract
+        COMMAND nfsc_guest_memory_resolver_tests)
 endif()
