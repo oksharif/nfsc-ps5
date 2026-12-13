@@ -10,6 +10,19 @@ extern "C" {
 
 /* Guest-facing synchronous bridges. All guest buffers and IOSBs are accessed
  * through the validated guest-memory resolver, never by pointer casting. */
+nfsc_ntstatus nfsc_xbox_nt_close_guest(
+    nfsc_xbox_fs *fs, nfsc_xbox_handle handle);
+
+nfsc_ntstatus nfsc_xbox_nt_flush_buffers_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    nfsc_xbox_handle handle, uint32_t guest_iosb_address);
+
+nfsc_ntstatus nfsc_xbox_nt_set_information_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    nfsc_xbox_handle handle, uint32_t information_class,
+    uint32_t guest_buffer_address, uint32_t buffer_length,
+    uint32_t guest_iosb_address);
+
 nfsc_ntstatus nfsc_xbox_nt_create_file_guest(
     nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
     uint32_t guest_handle_out, uint32_t desired_access,
