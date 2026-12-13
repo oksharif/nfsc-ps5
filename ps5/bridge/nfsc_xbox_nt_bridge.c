@@ -35,6 +35,153 @@ static nfsc_ntstatus write_guest_iosb(
     return status;
 }
 
+#include <limits.h>
+
+#define NFSC_GUEST_IO_CHUNK 16384u
+
+static int validate_guest_range(
+    const nfsc_guest_memory_access_context *memory, uint32_t address,
+    size_t length, nfsc_guest_memory_access access)
+{
+    uint64_t end = (uint64_t)address + (uint64_t)length;
+    size_t checked = 0;
+    if (!memory || !memory->ops.resolve)
+        return 0;
+    if (!length)
+        return 1;
+    if (end > (uint64_t)UINT32_MAX + 1u)
+        return 0;
+    while (checked < length) {
+        uint64_t current = (uint64_t)address + checked;
+        size_t contiguous = 0;
+        void *mapped = NULL;
+        size_t remaining = length - checked;
+        if (current > UINT32_MAX ||
+            !memory->ops.resolve(memory->resolver_context,
+                (uint32_t)current, remaining, access, &mapped,
+                &contiguous) ||
+            !mapped || !contiguous || contiguous > remaining)
+            return 0;
+        checked += contiguous;
+    }
+    return 1;
+}
+
+static nfsc_ntstatus guest_file_io(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    nfsc_xbox_handle handle, uint32_t guest_buffer_address,
+    uint32_t length, uint32_t guest_offset_address,
+    uint32_t guest_iosb_address, int is_write)
+{
+    unsigned char chunk[NFSC_GUEST_IO_CHUNK];
+    nfsc_xbox_io_status_block host_iosb;
+    int64_t base_offset = 0;
+    int64_t explicit_offset = 0;
+    uint64_t transferred = 0;
+    nfsc_ntstatus status = NFSC_STATUS_SUCCESS;
+    nfsc_guest_memory_access buffer_access = is_write
+        ? NFSC_GUEST_ACCESS_READ : NFSC_GUEST_ACCESS_WRITE;
+
+    if (!fs || !memory || !guest_iosb_address ||
+        (length && !guest_buffer_address) ||
+        !validate_guest_range(memory, guest_iosb_address,
+            sizeof(nfsc_xbox_abi_io_status_block), NFSC_GUEST_ACCESS_WRITE) ||
+        !validate_guest_range(memory, guest_buffer_address, length,
+            buffer_access))
+        return NFSC_STATUS_INVALID_PARAMETER;
+
+    if (guest_offset_address) {
+        if (!validate_guest_range(memory, guest_offset_address,
+                sizeof(explicit_offset), NFSC_GUEST_ACCESS_READ) ||
+            nfsc_guest_memory_copy_from(memory, &explicit_offset,
+                guest_offset_address, sizeof(explicit_offset)) !=
+                NFSC_GUEST_ACCESS_OK || explicit_offset < 0)
+            return write_guest_iosb(memory, guest_iosb_address,
+                                    NFSC_STATUS_INVALID_PARAMETER, 0);
+        base_offset = explicit_offset;
+    }
+
+    memset(&host_iosb, 0, sizeof(host_iosb));
+    while (transferred < length) {
+        uint32_t amount = (uint32_t)((length - transferred) >
+            NFSC_GUEST_IO_CHUNK ? NFSC_GUEST_IO_CHUNK :
+            (length - transferred));
+        int64_t current_offset;
+        const int64_t *offset_pointer = NULL;
+
+        if (guest_offset_address) {
+            if (transferred > (uint64_t)INT64_MAX - (uint64_t)base_offset) {
+                status = NFSC_STATUS_INVALID_PARAMETER;
+                break;
+            }
+            current_offset = base_offset + (int64_t)transferred;
+            offset_pointer = &current_offset;
+        }
+
+        if (is_write) {
+            if (nfsc_guest_memory_copy_from(memory, chunk,
+                    guest_buffer_address + (uint32_t)transferred,
+                    amount) != NFSC_GUEST_ACCESS_OK) {
+                status = NFSC_STATUS_INVALID_PARAMETER;
+                break;
+            }
+            status = nfsc_xbox_nt_write_file(fs, handle, chunk, amount,
+                offset_pointer, &host_iosb);
+        } else {
+            status = nfsc_xbox_nt_read_file(fs, handle, chunk, amount,
+                offset_pointer, &host_iosb);
+            if (status == NFSC_STATUS_SUCCESS && host_iosb.information) {
+                if (host_iosb.information > amount ||
+                    nfsc_guest_memory_copy_to(memory,
+                        guest_buffer_address + (uint32_t)transferred,
+                        chunk, (size_t)host_iosb.information) !=
+                        NFSC_GUEST_ACCESS_OK) {
+                    status = NFSC_STATUS_INVALID_PARAMETER;
+                    break;
+                }
+            }
+        }
+
+        if (status == NFSC_STATUS_END_OF_FILE && transferred != 0) {
+            status = NFSC_STATUS_SUCCESS;
+            break;
+        }
+        if (status != NFSC_STATUS_SUCCESS)
+            break;
+        if (host_iosb.information > amount) {
+            status = NFSC_STATUS_UNSUCCESSFUL;
+            break;
+        }
+        transferred += host_iosb.information;
+        if (host_iosb.information < amount || host_iosb.information == 0)
+            break;
+    }
+
+    if (length == 0)
+        status = NFSC_STATUS_SUCCESS;
+    return write_guest_iosb(memory, guest_iosb_address, status, transferred);
+}
+
+nfsc_ntstatus nfsc_xbox_nt_read_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    nfsc_xbox_handle handle, uint32_t guest_buffer_address,
+    uint32_t length, uint32_t guest_offset_address,
+    uint32_t guest_iosb_address)
+{
+    return guest_file_io(fs, memory, handle, guest_buffer_address, length,
+                         guest_offset_address, guest_iosb_address, 0);
+}
+
+nfsc_ntstatus nfsc_xbox_nt_write_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    nfsc_xbox_handle handle, uint32_t guest_buffer_address,
+    uint32_t length, uint32_t guest_offset_address,
+    uint32_t guest_iosb_address)
+{
+    return guest_file_io(fs, memory, handle, guest_buffer_address, length,
+                         guest_offset_address, guest_iosb_address, 1);
+}
+
 nfsc_ntstatus nfsc_xbox_nt_query_information_file_guest(
     nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
     nfsc_xbox_handle handle, uint32_t information_class,
