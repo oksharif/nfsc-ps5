@@ -200,3 +200,6 @@ The `NtCreateFile` argument adapter rejects `FILE_NO_INTERMEDIATE_BUFFERING` bec
 
 
 A stack-entry variant, `nfsc_xbox_nt_dispatch_file_stack`, now copies up to nine 32-bit arguments from the guest stack through the resolver and then calls the ordinal dispatcher. Its contract matches the Carbon bridge's `STACK_ARG(0)`: the supplied guest ESP must already point at argument zero, after the synthetic call return address has been consumed. This creates the exact stack-to-dispatch seam the PS5 recompiler integration will need, without directly dereferencing guest ESP.
+
+
+The resolver also keeps the Xbox null page unmapped: guest addresses below `0x1000` are rejected even though the primary RAM backing begins at offset zero. The resolver test now covers that guard alongside primary and mirror-window address selection.
