@@ -133,3 +133,40 @@ Before treating the runtime as connected:
 6. Verify that a tail-call path is either absent for kernel thunks or has its own correct adapter.
 
 Until these checks run against the actual Carbon runtime build, this remains a documented integration recipe—not a claim that the upstream runtime is already connected.
+
+
+## 7. Pinned-source audit: exact dispatcher and tail-call distinction
+
+The pinned source confirms these implementation details:
+
+- `recomp_func_t` is exactly `void (*)(void)` in `recomp_types.h`.
+- `RECOMP_ICALL` tries manual lookup, generated lookup, then `recomp_lookup_kernel`; it calls the resolved function through `RECOMP_ABI_CALL`.
+- `RECOMP_ITAIL` also tries the same three lookups and calls through `RECOMP_ABI_CALL`, but its documented guest contract is a tail jump: it does not push a new return VA and reuses the current frame's return VA.
+- `g_esp` and `g_eax` are declared `RECOMP_TLS`, so the adapter must bind the live variables on each guest-execution host thread. The upstream kernel dispatcher also stores its selected slot in `RECOMP_TLS g_kernel_dispatch_slot`.
+- `recomp_lookup_kernel` is implemented in `xboxrecomp/src/kernel/kernel_bridge.c`. Its existing fallback sets the thread-local dispatch slot and returns `kernel_thunk_dispatch`.
+- `xbox_kernel_get_thunk_address` is implemented beside the bridge initializer in `kernel_bridge.c`; `xbox_MemoryLayoutInit` parses the XBE's `KernelImageThunkAddress` and calls `xbox_kernel_set_thunk_address`.
+- The runtime's `xbox_kernel` static library is assembled from `src/kernel/CMakeLists.txt`, which includes `kernel_bridge.c`. The adapter must be linked into the final title executable (or into a library linked by it); merely adding it to this PS5 repository's independent bridge target does not make the upstream runtime call it.
+
+### Correct interpretation of RECOMP_ITAIL
+
+A tail jump does **not** mean the guest stack has no return address. It means there is no *new* return address: the current frame's existing return VA is already at the top of the guest stack when the tail target begins. A kernel thunk still has to implement the target's return behavior and argument contract.
+
+Therefore, do not implement tail support by simply skipping stack handling, and do not claim that the ordinary callback is proven correct for tail calls. The runtime hookup must make the call-vs-tail entry mode explicit (for example, separate `recomp_lookup_kernel_tail` lookup and adapter callback), then verify the actual lifted sequence. Both paths must be checked for exactly-once consumption of the existing return VA, correct argument start, and no duplicate caller cleanup. The present adapter only claims the ordinary `RECOMP_ICALL` contract.
+
+### Concrete integration locations
+
+1. In `kernel_bridge.c::recomp_lookup_kernel`, call `nfsc_xbox_nt_recomp_lookup_kernel(xbox_va)` first; return its callback only when it recognizes a supported file ordinal. Keep the existing range/slot fallback unchanged for all other kernel exports.
+2. Keep the upstream `g_kernel_dispatch_slot` logic intact. It remains required by the original kernel dispatcher and is already thread-local.
+3. In the title startup file, capture the thunk map after `xbox_MemoryLayoutInit` and `xbox_kernel_init`, and before `xbox_kernel_bridge_init`. The memory-layout parser has already populated the actual table base/count at that point.
+4. Bind the adapter after each guest thread's register state is initialized and before it enters recompiled code. Unbind only when that guest thread exits.
+5. Link `nfsc_xbox_guest_bridge` (or its object sources) into the title executable that contains the recompiled code and `xbox_kernel`. Verify the final link map contains `nfsc_xbox_nt_recomp_lookup_kernel` and its callback implementation.
+
+### Remaining proof before calling this connected
+
+- A real Carbon runtime build must compile and link the hook; current PS5 CI only builds the independent bridge and native scaffold.
+- Add a small runtime-level test that invokes the actual `RECOMP_ICALL` macro for a supported file thunk and an unrelated ordinal, proving adapter selection and original fallback.
+- Add a runtime-level `RECOMP_ITAIL` test that starts with an existing guest return VA and checks the exact lifted tail-call stack behavior.
+- Add a second guest host thread test using distinct `g_esp`/`g_eax` TLS state.
+- Confirm that the XBE's thunk table has no ordinal remapping that the current immutable map does not model.
+
+Until those tests run against the pinned runtime integrated into the Carbon title build, this remains a source-audited integration plan, not an integrated runtime.
