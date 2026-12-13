@@ -211,15 +211,30 @@ int main(void)
     memcpy(&guest.bytes[360], raw_thunks, sizeof(raw_thunks));
     assert(nfsc_xbox_nt_thunk_map_init(&thunk_map, &memory, 360, 2));
     assert(thunk_map.ordinals[0] == NFSC_XBOX_ORD_NT_CLOSE);
-    assert(nfsc_xbox_nt_dispatch_synthetic_thunk(&fs, &memory,
-        &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE, 400, 1) ==
-        NFSC_STATUS_SUCCESS);
+    {
+        size_t thunk_arg_count = 0;
+        assert(nfsc_xbox_nt_thunk_argument_count(&thunk_map,
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE, &thunk_arg_count));
+        assert(thunk_arg_count == 1);
+        assert(nfsc_xbox_nt_dispatch_synthetic_thunk_auto(&fs, &memory,
+            &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE, 400) ==
+            NFSC_STATUS_SUCCESS);
+        assert(!nfsc_xbox_nt_thunk_argument_count(&thunk_map,
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 4, &thunk_arg_count) == 0 ||
+            thunk_arg_count == 9);
+    }
     assert(nfsc_xbox_nt_dispatch_synthetic_thunk(&fs, &memory,
         &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE + 1, 400, 1) ==
         NFSC_STATUS_INVALID_PARAMETER);
     assert(nfsc_xbox_nt_dispatch_synthetic_thunk(&fs, &memory,
         &thunk_map, NFSC_XBOX_KERNEL_THUNK_VA_BASE + 8, 400, 1) ==
         NFSC_STATUS_INVALID_PARAMETER);
+    {
+        size_t thunk_arg_count = 77;
+        assert(!nfsc_xbox_nt_thunk_argument_count(&thunk_map,
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 8, &thunk_arg_count));
+        assert(thunk_arg_count == 77);
+    }
     nfsc_xbox_fs_destroy(&fs);
     assert(unlink(file_path) == 0);
     assert(rmdir(game) == 0);
