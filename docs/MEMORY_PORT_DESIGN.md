@@ -129,3 +129,6 @@ A first guest-facing bridge now connects the NT file adapter to the validated gu
 The bridge is compiled as a separate library and is included in the PS5 target graph. Host CI currently verifies that it builds alongside all existing filesystem and memory contract tests.
 
 **Important boundary:** this is not yet a registered Xbox kernel export/ordinal dispatcher. A concrete PS5 guest-memory resolver is still required, and the bridge does not yet cover guest path strings, read/write buffers, create/close arguments, asynchronous I/O or all kernel file APIs. The actual recompiled Carbon kernel import table has not been wired to these wrappers.
+
+
+The bridge now has an end-to-end host integration test using a bounded guest-memory resolver and a temporary Carbon-style game root. It verifies StandardInformation and VolumeSizeInformation payload conversion, guest IOSB byte counts, short-buffer status and unsupported-class handling. The bridge build/test workflow and the guest-memory overflow workflow both pass on the current implementation.
