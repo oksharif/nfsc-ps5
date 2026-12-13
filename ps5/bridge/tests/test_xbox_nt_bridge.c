@@ -205,9 +205,11 @@ int main(void)
     assert(nfsc_xbox_nt_dispatch_file(&fs, &memory,
         NFSC_XBOX_ORD_NT_OPEN_FILE, dispatch_args, 6) == NFSC_STATUS_SUCCESS);
     memcpy(&handle, &guest.bytes[4], sizeof(handle));
-    dispatch_args[0] = handle;
-    assert(nfsc_xbox_nt_dispatch_file(&fs, &memory,
-        NFSC_XBOX_ORD_NT_CLOSE, dispatch_args, 1) == NFSC_STATUS_SUCCESS);
+    memcpy(&guest.bytes[400], &handle, sizeof(handle));
+    assert(nfsc_xbox_nt_dispatch_file_stack(&fs, &memory,
+        NFSC_XBOX_ORD_NT_CLOSE, 400, 1) == NFSC_STATUS_SUCCESS);
+    assert(nfsc_xbox_nt_dispatch_file_stack(&fs, &memory,
+        NFSC_XBOX_ORD_NT_CLOSE, 511, 1) == NFSC_STATUS_INVALID_PARAMETER);
     nfsc_xbox_fs_destroy(&fs);
     assert(unlink(file_path) == 0);
     assert(rmdir(game) == 0);
