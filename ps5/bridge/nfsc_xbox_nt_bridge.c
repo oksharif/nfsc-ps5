@@ -181,6 +181,76 @@ _Static_assert(sizeof(nfsc_guest_object_attributes32) == 12,
 _Static_assert(sizeof(nfsc_guest_ansi_string32) == 8,
                "Xbox ANSI_STRING32 size");
 
+nfsc_ntstatus nfsc_xbox_nt_close_guest(
+    nfsc_xbox_fs *fs, nfsc_xbox_handle handle)
+{
+    if (!fs)
+        return NFSC_STATUS_INVALID_PARAMETER;
+    return nfsc_xbox_nt_close(fs, handle);
+}
+
+nfsc_ntstatus nfsc_xbox_nt_flush_buffers_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    nfsc_xbox_handle handle, uint32_t guest_iosb_address)
+{
+    nfsc_xbox_io_status_block host_iosb;
+    nfsc_ntstatus status;
+    if (!fs || !memory || !guest_iosb_address ||
+        !validate_guest_range(memory, guest_iosb_address,
+            sizeof(nfsc_xbox_abi_io_status_block), NFSC_GUEST_ACCESS_WRITE))
+        return NFSC_STATUS_INVALID_PARAMETER;
+    status = nfsc_xbox_nt_flush_buffers_file(fs, handle, &host_iosb);
+    return write_guest_iosb(memory, guest_iosb_address, status,
+                            host_iosb.information);
+}
+
+nfsc_ntstatus nfsc_xbox_nt_set_information_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    nfsc_xbox_handle handle, uint32_t information_class,
+    uint32_t guest_buffer_address, uint32_t buffer_length,
+    uint32_t guest_iosb_address)
+{
+    nfsc_xbox_io_status_block host_iosb;
+    nfsc_ntstatus status;
+    int64_t value;
+
+    if (!fs || !memory || !guest_iosb_address ||
+        !validate_guest_range(memory, guest_iosb_address,
+            sizeof(nfsc_xbox_abi_io_status_block), NFSC_GUEST_ACCESS_WRITE))
+        return NFSC_STATUS_INVALID_PARAMETER;
+    if (!guest_buffer_address ||
+        !validate_guest_range(memory, guest_buffer_address,
+            sizeof(value), NFSC_GUEST_ACCESS_READ))
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_INVALID_PARAMETER, 0);
+
+    if (information_class != NFSC_FILE_POSITION_INFORMATION &&
+        information_class != NFSC_FILE_END_OF_FILE_INFORMATION)
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_NOT_IMPLEMENTED, 0);
+    if (buffer_length < sizeof(value))
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_INFO_LENGTH_MISMATCH, 0);
+    if (nfsc_guest_memory_copy_from(memory, &value, guest_buffer_address,
+            sizeof(value)) != NFSC_GUEST_ACCESS_OK)
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_INVALID_PARAMETER, 0);
+
+    if (information_class == NFSC_FILE_POSITION_INFORMATION) {
+        nfsc_xbox_file_position_information position;
+        position.current_byte_offset = value;
+        status = nfsc_xbox_nt_set_information_file(fs, handle,
+            information_class, &position, sizeof(position), &host_iosb);
+    } else {
+        nfsc_xbox_file_end_of_file_information eof;
+        eof.end_of_file = value;
+        status = nfsc_xbox_nt_set_information_file(fs, handle,
+            information_class, &eof, sizeof(eof), &host_iosb);
+    }
+    return write_guest_iosb(memory, guest_iosb_address, status,
+                            host_iosb.information);
+}
+
 nfsc_ntstatus nfsc_xbox_nt_create_file_guest(
     nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
     uint32_t guest_handle_out, uint32_t desired_access,
