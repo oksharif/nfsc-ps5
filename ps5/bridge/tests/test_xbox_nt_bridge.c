@@ -1,0 +1,102 @@
+#include "nfsc_xbox_nt_bridge.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+typedef struct guest_space {
+    unsigned char bytes[512];
+} guest_space;
+
+static int resolve_guest(void *context, uint32_t address, size_t requested,
+                         nfsc_guest_memory_access access, void **host,
+                         size_t *contiguous)
+{
+    guest_space *space = (guest_space *)context;
+    size_t available;
+    (void)access;
+    if (address >= sizeof(space->bytes))
+        return 0;
+    available = sizeof(space->bytes) - address;
+    *contiguous = requested < available ? requested : available;
+    *host = &space->bytes[address];
+    return 1;
+}
+
+int main(void)
+{
+    char base[] = "/tmp/nfsc_guest_bridge_XXXXXX";
+    char game[512], save[512], file_path[512];
+    nfsc_xbox_fs fs;
+    nfsc_xbox_handle handle = 0;
+    nfsc_xbox_io_status_block io;
+    nfsc_guest_memory_access_ops ops = { resolve_guest };
+    nfsc_guest_memory_access_context memory;
+    guest_space guest;
+    nfsc_xbox_abi_file_standard_information standard;
+    nfsc_xbox_abi_file_fs_size_information volume;
+    nfsc_xbox_abi_io_status_block iosb;
+    nfsc_ntstatus status;
+    FILE *file;
+
+    memset(&guest, 0, sizeof(guest));
+    assert(nfsc_guest_memory_access_init(&memory, &ops, &guest));
+    assert(mkdtemp(base) != NULL);
+    snprintf(game, sizeof(game), "%s/game", base);
+    snprintf(save, sizeof(save), "%s/save", base);
+    assert(mkdir(game, 0700) == 0);
+    assert(mkdir(save, 0700) == 0);
+    snprintf(file_path, sizeof(file_path), "%s/asset.bin", game);
+    file = fopen(file_path, "wb");
+    assert(file != NULL);
+    assert(fwrite("Carbon", 1, 6, file) == 6);
+    assert(fclose(file) == 0);
+
+    assert(nfsc_xbox_fs_init(&fs, game, save) == 0);
+    assert(nfsc_xbox_nt_create_file(&fs, &handle, "D:\\asset.bin",
+        NFSC_GENERIC_READ, NFSC_FILE_OPEN, 0600, &io) == NFSC_STATUS_SUCCESS);
+
+    status = nfsc_xbox_nt_query_information_file_guest(&fs, &memory,
+        handle, NFSC_FILE_STANDARD_INFORMATION, 64,
+        sizeof(standard), 8);
+    assert(status == NFSC_STATUS_SUCCESS);
+    memcpy(&standard, &guest.bytes[64], sizeof(standard));
+    memcpy(&iosb, &guest.bytes[8], sizeof(iosb));
+    assert(standard.end_of_file == 6);
+    assert(standard.number_of_links >= 1);
+    assert(iosb.status_or_pointer == NFSC_STATUS_SUCCESS);
+    assert(iosb.information == sizeof(standard));
+
+    status = nfsc_xbox_nt_query_volume_information_file_guest(&fs, &memory,
+        handle, NFSC_FILE_FS_SIZE_INFORMATION, 128,
+        sizeof(volume), 16);
+    assert(status == NFSC_STATUS_SUCCESS);
+    memcpy(&volume, &guest.bytes[128], sizeof(volume));
+    memcpy(&iosb, &guest.bytes[16], sizeof(iosb));
+    assert(volume.sectors_per_allocation_unit == 32);
+    assert(volume.bytes_per_sector == 512);
+    assert(iosb.information == sizeof(volume));
+
+    status = nfsc_xbox_nt_query_information_file_guest(&fs, &memory,
+        handle, NFSC_FILE_STANDARD_INFORMATION, 64, 1, 8);
+    assert(status == NFSC_STATUS_INFO_LENGTH_MISMATCH);
+    memcpy(&iosb, &guest.bytes[8], sizeof(iosb));
+    assert(iosb.status_or_pointer == NFSC_STATUS_INFO_LENGTH_MISMATCH);
+    assert(iosb.information == 0);
+
+    status = nfsc_xbox_nt_query_information_file_guest(&fs, &memory,
+        handle, 99, 64, sizeof(standard), 8);
+    assert(status == NFSC_STATUS_NOT_IMPLEMENTED);
+
+    assert(nfsc_xbox_nt_close(&fs, handle) == NFSC_STATUS_SUCCESS);
+    nfsc_xbox_fs_destroy(&fs);
+    assert(unlink(file_path) == 0);
+    assert(rmdir(game) == 0);
+    assert(rmdir(save) == 0);
+    assert(rmdir(base) == 0);
+    puts("Xbox NT guest bridge tests passed");
+    return 0;
+}
