@@ -280,6 +280,33 @@ int main(void)
         callback();
         assert(guest_esp == 404);
         assert(guest_eax == (uint32_t)NFSC_STATUS_SUCCESS);
+
+        /* RECOMP_ITAIL does not push a new return VA, but the current
+         * caller's return VA remains at the top of the guest stack. The
+         * target thunk must consume that existing dword exactly once, just
+         * like an ordinary indirect call. Re-open a handle and exercise that
+         * inherited-return-address entry shape through the same callback. */
+        memset(dispatch_args, 0, sizeof(dispatch_args));
+        dispatch_args[0] = 4;
+        dispatch_args[1] = NFSC_GENERIC_READ;
+        dispatch_args[2] = 40;
+        dispatch_args[3] = 8;
+        dispatch_args[5] = 0x20;
+        assert(nfsc_xbox_nt_dispatch_file(&fs, &memory,
+            NFSC_XBOX_ORD_NT_OPEN_FILE, dispatch_args, 6) ==
+            NFSC_STATUS_SUCCESS);
+        memcpy(&handle, &guest.bytes[4], sizeof(handle));
+        memcpy(&guest.bytes[408], &(uint32_t){ 0x87654321u }, 4);
+        memcpy(&guest.bytes[412], &handle, sizeof(handle));
+        guest_esp = 408;
+        guest_eax = UINT32_MAX;
+        callback = nfsc_xbox_nt_recomp_lookup_kernel(
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE);
+        assert(callback != NULL);
+        callback();
+        assert(guest_esp == 412);
+        assert(guest_eax == (uint32_t)NFSC_STATUS_SUCCESS);
+
         nfsc_xbox_nt_recomp_unbind();
         assert(nfsc_xbox_nt_recomp_lookup_kernel(
             NFSC_XBOX_KERNEL_THUNK_VA_BASE) == NULL);
