@@ -108,6 +108,10 @@ int main(void)
     assert(iosb.information == sizeof(volume));
 
 
+    /* Query buffers above reused the OA/ANSI scratch range; restore it. */
+    memcpy(&guest.bytes[40], &oa, sizeof(oa));
+    memcpy(&guest.bytes[64], &ansi, sizeof(ansi));
+    memcpy(&guest.bytes[80], "D:\\asset.bin", 12);
     /* NtQueryFullAttributesFile ordinal 210: two guest pointers, no IOSB. */
     status = nfsc_xbox_nt_query_full_attributes_file_guest(&fs, &memory,
         40, 200);
