@@ -58,6 +58,8 @@ int main(void)
            NFSC_GUEST_ACCESS_UNMAPPED);
     assert(nfsc_guest_memory_copy_to(&memory, UINT32_MAX - 1u, input, 4) ==
            NFSC_GUEST_ACCESS_ADDRESS_OVERFLOW);
+    assert(nfsc_guest_memory_copy_to(&memory, 1, input, SIZE_MAX) ==
+           NFSC_GUEST_ACCESS_ADDRESS_OVERFLOW);
     assert(nfsc_guest_memory_copy_from(&memory, NULL, 0, 0) ==
            NFSC_GUEST_ACCESS_OK);
 
