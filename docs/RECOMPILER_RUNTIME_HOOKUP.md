@@ -151,7 +151,9 @@ The pinned source confirms these implementation details:
 
 A tail jump does **not** mean the guest stack has no return address. It means there is no *new* return address: the current frame's existing return VA is already at the top of the guest stack when the tail target begins. A kernel thunk still has to implement the target's return behavior and argument contract.
 
-Therefore, do not implement tail support by simply skipping stack handling, and do not claim that the ordinary callback is proven correct for tail calls. The runtime hookup must make the call-vs-tail entry mode explicit (for example, separate `recomp_lookup_kernel_tail` lookup and adapter callback), then verify the actual lifted sequence. Both paths must be checked for exactly-once consumption of the existing return VA, correct argument start, and no duplicate caller cleanup. The present adapter only claims the ordinary `RECOMP_ICALL` contract.
+The pinned macro confirms that the ordinary callback's stack action is also the correct action for a kernel tail target: the existing return VA is already at `g_esp`, and the target must consume it once before reading argument zero. Thus a separate tail callback or lookup API is not inherently required. The existing adapter increments `g_esp` by four exactly once and then dispatches arguments from the new stack top, which matches both entry shapes **provided the tail caller has preserved the normal target-entry stack layout**.
+
+The bridge test now exercises both shapes: an ordinary call with a newly pushed return VA, and a tail-style entry with an inherited return VA. Both use the same callback and assert one four-byte ESP advance plus NTSTATUS in EAX. This is a bridge-contract test, not yet a test invoking the upstream `RECOMP_ITAIL` macro itself. The remaining runtime-level test must compile the pinned macro and confirm its generated caller frame supplies the expected inherited return VA and argument layout.
 
 ### Concrete integration locations
 
