@@ -48,7 +48,7 @@ int main(void)
         NFSC_GUEST_ACCESS_READ, &host, &contiguous));
     assert(host == vma + 4 && contiguous == sizeof(vma) - 4);
     assert(!nfsc_guest_memory_resolver_resolve(&resolver, 0x10004, 1,
-        NFSC_GUEST_ACCESS_WRITE, &host, &contiguous) == 0 ? 0 : 1);
+        NFSC_GUEST_ACCESS_WRITE, &host, &contiguous));
 
     for (i = 0; i < sizeof(source); ++i)
         source[i] = (unsigned char)(0xA0u + i);
