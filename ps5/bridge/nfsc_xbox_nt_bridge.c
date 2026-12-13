@@ -330,7 +330,7 @@ nfsc_ntstatus nfsc_xbox_nt_create_file_guest_abi(
 
     if (!fs || !memory || !guest_iosb_address)
         return NFSC_STATUS_INVALID_PARAMETER;
-    if (create_options & ~UINT32_C(0x78))
+    if (create_options & ~UINT32_C(0x70))
         return write_guest_iosb(memory, guest_iosb_address,
                                 NFSC_STATUS_NOT_IMPLEMENTED, 0);
     if ((create_options & UINT32_C(0x30)) == UINT32_C(0x30) ||
