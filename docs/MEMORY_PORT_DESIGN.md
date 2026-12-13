@@ -194,3 +194,6 @@ An explicit ordinal dispatcher now translates the Carbon Xbox thunk ABI's 32-bit
 The dispatcher validates argument counts and preserves the actual argument order used by the Xbox export ABI. `NtOpenFile` is routed through the create path with `FILE_OPEN`. Event/APC arguments on read/write are not silently dropped: non-null asynchronous completion arguments return `STATUS_NOT_IMPLEMENTED`. The current `NtCreateFile` adapter accepts the common synchronous options, but does not implement share arbitration, directory creation, EA buffers or physical preallocation.
 
 The dispatcher is a callable portable component and is covered by host integration tests. **It is not yet hooked into Carbon's `RECOMP_ICALL` synthetic-thunk path**; that requires the PS5 runtime to supply the current guest stack arguments and resolver context, and to return the NTSTATUS in the emulated EAX register.
+
+
+The `NtCreateFile` argument adapter rejects `FILE_NO_INTERMEDIATE_BUFFERING` because its alignment contract is not implemented; it does not silently treat that option as a no-op. `FILE_SYNCHRONOUS_IO_ALERT`, `FILE_SYNCHRONOUS_IO_NONALERT` and `FILE_NON_DIRECTORY_FILE` are accepted in the current synchronous-file subset. ShareAccess is parsed but not arbitrated.
