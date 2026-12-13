@@ -80,16 +80,26 @@ add_library(nfsc_ps5_host_contract INTERFACE)
 # The Xbox path parser is platform-independent and is the first concrete
 # filesystem boundary shared by host tests and the eventual PS5 backend.
 add_subdirectory(host)
+add_subdirectory(runtime)
 add_subdirectory(bridge)
 target_link_libraries(nfsc_ps5_host_contract INTERFACE
     nfsc_xbox_path nfsc_xbox_guest_bridge)
 add_library(nfsc_ps5_runtime_contract INTERFACE)
+target_link_libraries(nfsc_ps5_runtime_contract INTERFACE nfsc_recomp_runtime)
+
+# Carbon-specific compatibility is a consumer of the title-neutral runtime
+# and host contracts; no NFSU2 title layer is part of this target graph.
+add_library(nfsc_carbon_compat_contract INTERFACE)
+target_link_libraries(nfsc_carbon_compat_contract INTERFACE
+    nfsc_xbox_guest_bridge nfsc_recomp_runtime nfsc_xbox_path)
+
 add_library(nfsc_ps5_app_contract INTERFACE)
 
 target_link_libraries(nfsc_ps5_app_contract INTERFACE
     nfsc_game_contract
     nfsc_ps5_host_contract
-    nfsc_ps5_runtime_contract)
+    nfsc_ps5_runtime_contract
+    nfsc_carbon_compat_contract)
 
 # Native app bootstrap objects. These alone are not a launchable application.
 add_library(nfsc_ps5_native_objects OBJECT
