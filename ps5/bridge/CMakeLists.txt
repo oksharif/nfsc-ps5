@@ -21,3 +21,13 @@ if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(nfsc_xbox_guest_bridge PRIVATE
         -Wall -Wextra -Werror -Wpedantic)
 endif()
+
+include(CTest)
+if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
+    add_executable(nfsc_xbox_guest_bridge_tests
+        tests/test_xbox_nt_bridge.c)
+    target_link_libraries(nfsc_xbox_guest_bridge_tests PRIVATE
+        nfsc_xbox_guest_bridge)
+    add_test(NAME xbox_nt_guest_bridge_contract
+        COMMAND nfsc_xbox_guest_bridge_tests)
+endif()
