@@ -7,7 +7,7 @@ static nfsc_guest_memory_access_result copy_guest(
     void *host_destination, const void *host_source, size_t length,
     nfsc_guest_memory_access access)
 {
-    uint64_t end = (uint64_t)guest_address + (uint64_t)length;
+    uint64_t end;
     size_t copied = 0;
 
     if (!memory || !memory->ops.resolve ||
@@ -16,6 +16,9 @@ static nfsc_guest_memory_access_result copy_guest(
         return NFSC_GUEST_ACCESS_INVALID_ARGUMENT;
     if (length == 0)
         return NFSC_GUEST_ACCESS_OK;
+    if ((uint64_t)length > UINT64_MAX - (uint64_t)guest_address)
+        return NFSC_GUEST_ACCESS_ADDRESS_OVERFLOW;
+    end = (uint64_t)guest_address + (uint64_t)length;
     if (end > (uint64_t)UINT32_MAX + 1u)
         return NFSC_GUEST_ACCESS_ADDRESS_OVERFLOW;
 
