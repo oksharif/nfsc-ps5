@@ -40,7 +40,7 @@ int main(void)
     nfsc_xbox_abi_io_status_block iosb;
     nfsc_ntstatus status;
     uint32_t dispatch_args[9] = {0};
-    uint32_t raw_thunks[2] = { 0x800000BBu, 0x800000BEu };
+    uint32_t raw_thunks[4] = { 0x800000BBu, 0x800000BEu, 0x80000001u, 0u };
     nfsc_xbox_nt_thunk_map thunk_map;
     nfsc_xbox_handle handle = 0;
     struct guest_oa { uint32_t root, name, attributes; } oa = { 0, 64, 0x40 };
@@ -209,8 +209,8 @@ int main(void)
     memcpy(&handle, &guest.bytes[4], sizeof(handle));
     memcpy(&guest.bytes[400], &handle, sizeof(handle));
     memcpy(&guest.bytes[360], raw_thunks, sizeof(raw_thunks));
-    assert(nfsc_xbox_nt_thunk_map_init(&thunk_map, &memory, 360, 2));
-    assert(thunk_map.ordinals[0] == NFSC_XBOX_ORD_NT_CLOSE);
+    assert(nfsc_xbox_nt_thunk_map_init(&thunk_map, &memory, 360, 4));
+    assert(thunk_map.ordinals[0] == NFSC_XBOX_ORD_NT_CLOSE);\n    assert(thunk_map.ordinals[2] == 1u);\n    assert(thunk_map.ordinals[3] == 0u);\n    /* The upstream runtime rewrites this table after capture. The immutable\n     * map must still route the original slot ordinal after that mutation. */\n    {\n        const uint32_t rewritten[4] = {\n            NFSC_XBOX_KERNEL_THUNK_VA_BASE,\n            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 4,\n            NFSC_XBOX_KERNEL_THUNK_VA_BASE + 8, 0u\n        };\n        memcpy(&guest.bytes[360], rewritten, sizeof(rewritten));\n    }
     {
         size_t thunk_arg_count = 0;
         assert(nfsc_xbox_nt_thunk_argument_count(&thunk_map,
