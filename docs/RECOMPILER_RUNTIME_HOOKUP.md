@@ -1,4 +1,4 @@
-# Carbon Recompiler Runtime Hookup (Pinned Runtime)
+# Candidate Recompiler Runtime Hookup (Pinned Source Audit)
 
 This document is the concrete integration recipe for the portable NT thunk callback. It is based on the pinned upstream runtime source:
 
@@ -7,6 +7,8 @@ This document is the concrete integration recipe for the portable NT thunk callb
 - Runtime files inspected: `xboxrecomp/templates/runtime/recomp_types.h`, `xboxrecomp/src/kernel/kernel_bridge.c`, `xboxrecomp/src/kernel/xbox_memory_layout.c`, `xboxrecomp/templates/new-game/src/main.c`.
 
 The PS5 port repository does not vendor that runtime. Apply the integration changes below in the Carbon recompiler/runtime build when that source is brought into the build; do not copy the upstream implementation into this repository.
+
+**Source-identity warning:** the inspected pinned tree is not yet established as the Carbon game runtime. Its `src/main.c` identifies the game as **Need for Speed: Underground 2**, uses NFSU2-specific paths and entry-point constants, and the root CMake project is NFSU2-oriented. The `templates/runtime` and `templates/new-game` files may provide reusable generic recompiler contracts, but the NFSU2 title startup, game data paths, generated code, and entry point must not be treated as Carbon assets. This hookup is therefore a candidate integration recipe for shared runtime code—not proof that a Carbon-specific runtime has been found or connected.
 
 ## 1. Why the lookup fallback is the hook
 
@@ -51,7 +53,7 @@ static int nfsc_capture_nt_thunks(
 
 The table must be captured from the loaded XBE's actual `KernelImageThunkAddress`, not a hard-coded address. The upstream memory-layout code parses this field and calls `xbox_kernel_set_thunk_address`; use `xbox_kernel_get_thunk_address` to retrieve the resolved values.
 
-If the title uses a non-identity ordinal remap, the captured map must be translated with the same remap before binding. The current NFSC Carbon path is expected to use the XBE ordinal values directly; verify this against the supplied local XBE before first boot.
+If the title uses a non-identity ordinal remap, the captured map must be translated with the same remap before binding. Do not assume ordinal identity for Carbon. Verify the captured XBE table and any ordinal-remap table against the actual Carbon XBE before first boot.
 
 ## 3. Add the NT dispatcher as the first kernel lookup
 
@@ -113,8 +115,7 @@ Call `nfsc_xbox_nt_recomp_unbind()` when that guest thread exits. Do not bind on
 
 ## 5. Calling convention and limits
 
-- This callback handles ordinary indirect calls that arrive through `RECOMP_ICALL`; it consumes the already-pushed guest return dword exactly once.
-- Do not route `RECOMP_ITAIL` through this callback unchanged: a tail jump has no newly pushed return address. A separate tail-call adapter is required if Carbon uses a kernel thunk as an indirect tail target.
+- The callback consumes the return VA at the top of the guest stack exactly once. That works for `RECOMP_ICALL` (newly pushed return VA) and `RECOMP_ITAIL` (inherited current-frame return VA), provided the tail target's arguments retain the normal target-entry layout.
 - Caller-side argument cleanup remains the generated guest code's responsibility, matching the pinned runtime's kernel bridge contract.
 - The adapter writes the NTSTATUS to guest EAX; it does not return a host C status value.
 - Supported NT file exports are limited to the ordinal list in `nfsc_xbox_nt_dispatch.h`. Unknown ordinals fall through to the upstream kernel bridge.
@@ -130,7 +131,7 @@ Before treating the runtime as connected:
 3. Assert that a known file ordinal resolves to the NFSC callback while an unrelated ordinal resolves to the original kernel dispatcher.
 4. Invoke a known file thunk through the actual `RECOMP_ICALL` macro and verify guest ESP, EAX, and handle behavior.
 5. Exercise a second guest thread to verify its register binding is independent.
-6. Verify that a tail-call path is either absent for kernel thunks or has its own correct adapter.
+6. If a kernel thunk is reachable through `RECOMP_ITAIL`, verify the inherited return VA and argument layout using the actual generated Carbon call site; the same callback should consume that return VA once.
 
 Until these checks run against the actual Carbon runtime build, this remains a documented integration recipe—not a claim that the upstream runtime is already connected.
 
