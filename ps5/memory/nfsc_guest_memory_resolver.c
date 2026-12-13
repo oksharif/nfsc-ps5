@@ -100,6 +100,11 @@ int nfsc_guest_memory_resolver_resolve(
          access != NFSC_GUEST_ACCESS_WRITE))
         return 0;
 
+    /* Xbox page zero is deliberately unmapped; do not expose null/low
+     * guest pointers merely because the RAM backing starts at offset zero. */
+    if (guest_address < NFSC_XBOX_GUEST_PAGE_SIZE)
+        return 0;
+
     ram_span = resolver->ram->layout.guest_span_size;
     if ((uint64_t)guest_address < ram_span) {
         if (nfsc_guest_ram_resolve(&resolver->ram->layout, guest_address,
