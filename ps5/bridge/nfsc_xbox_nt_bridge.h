@@ -23,6 +23,13 @@ nfsc_ntstatus nfsc_xbox_nt_set_information_file_guest(
     uint32_t guest_buffer_address, uint32_t buffer_length,
     uint32_t guest_iosb_address);
 
+nfsc_ntstatus nfsc_xbox_nt_create_file_guest_abi(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    uint32_t guest_handle_out, uint32_t desired_access,
+    uint32_t guest_object_attributes, uint32_t guest_iosb_address,
+    uint32_t guest_allocation_size, uint32_t file_attributes,
+    uint32_t share_access, uint32_t disposition, uint32_t create_options);
+
 nfsc_ntstatus nfsc_xbox_nt_create_file_guest(
     nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
     uint32_t guest_handle_out, uint32_t desired_access,
