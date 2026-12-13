@@ -78,3 +78,19 @@ nfsc_ntstatus nfsc_xbox_nt_dispatch_file(
         return NFSC_STATUS_NOT_IMPLEMENTED;
     }
 }
+
+nfsc_ntstatus nfsc_xbox_nt_dispatch_file_stack(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    uint32_t ordinal, uint32_t guest_esp, size_t arg_count)
+{
+    uint32_t args[9];
+    size_t bytes;
+    if (!fs || !memory || arg_count == 0 ||
+        arg_count > sizeof(args) / sizeof(args[0]))
+        return NFSC_STATUS_INVALID_PARAMETER;
+    bytes = arg_count * sizeof(args[0]);
+    if (nfsc_guest_memory_copy_from(memory, args, guest_esp, bytes) !=
+        NFSC_GUEST_ACCESS_OK)
+        return NFSC_STATUS_INVALID_PARAMETER;
+    return nfsc_xbox_nt_dispatch_file(fs, memory, ordinal, args, arg_count);
+}
