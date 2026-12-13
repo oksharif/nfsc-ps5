@@ -318,6 +318,41 @@ nfsc_ntstatus nfsc_xbox_nt_create_file_guest(
                             host_iosb.information);
 }
 
+nfsc_ntstatus nfsc_xbox_nt_create_file_guest_abi(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    uint32_t guest_handle_out, uint32_t desired_access,
+    uint32_t guest_object_attributes, uint32_t guest_iosb_address,
+    uint32_t guest_allocation_size, uint32_t file_attributes,
+    uint32_t share_access, uint32_t disposition, uint32_t create_options)
+{
+    int64_t allocation_size;
+    (void)share_access; /* Share arbitration is not implemented by this adapter. */
+
+    if (!fs || !memory || !guest_iosb_address)
+        return NFSC_STATUS_INVALID_PARAMETER;
+    if (create_options & ~UINT32_C(0x78))
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_NOT_IMPLEMENTED, 0);
+    if ((create_options & UINT32_C(0x30)) == UINT32_C(0x30) ||
+        (file_attributes & NFSC_FILE_ATTRIBUTE_DIRECTORY))
+        return write_guest_iosb(memory, guest_iosb_address,
+                                NFSC_STATUS_NOT_IMPLEMENTED, 0);
+    if (guest_allocation_size) {
+        if (!validate_guest_range(memory, guest_allocation_size,
+                sizeof(allocation_size), NFSC_GUEST_ACCESS_READ) ||
+            nfsc_guest_memory_copy_from(memory, &allocation_size,
+                guest_allocation_size, sizeof(allocation_size)) !=
+                NFSC_GUEST_ACCESS_OK || allocation_size < 0)
+            return write_guest_iosb(memory, guest_iosb_address,
+                                    NFSC_STATUS_INVALID_PARAMETER, 0);
+        /* Allocation size is a hint; the POSIX adapter does not promise
+         * preallocation, and must not confuse it with end-of-file. */
+    }
+    return nfsc_xbox_nt_create_file_guest(fs, memory, guest_handle_out,
+        desired_access, guest_object_attributes, disposition, 0600,
+        guest_iosb_address);
+}
+
 nfsc_ntstatus nfsc_xbox_nt_read_file_guest(
     nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
     nfsc_xbox_handle handle, uint32_t guest_buffer_address,
