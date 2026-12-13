@@ -1,15 +1,5 @@
 #include "nfsc_xbox_nt_dispatch.h"
 
-static nfsc_ntstatus bad_argument_count(
-    const nfsc_guest_memory_access_context *memory,
-    uint32_t iosb_address)
-{
-    if (memory && iosb_address)
-        return nfsc_xbox_nt_flush_buffers_file_guest(NULL, memory, 0,
-                                                       iosb_address);
-    return NFSC_STATUS_INVALID_PARAMETER;
-}
-
 nfsc_ntstatus nfsc_xbox_nt_dispatch_file(
     nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
     uint32_t ordinal, const uint32_t *args, size_t arg_count)
