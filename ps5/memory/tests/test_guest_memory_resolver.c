@@ -14,6 +14,7 @@ int main(void)
     nfsc_guest_memory_access_context access;
     unsigned char *span = (unsigned char *)calloc(1, 32);
     unsigned char vma[24];
+    unsigned char readonly_vma[8];
     unsigned char source[12];
     unsigned char output[12];
     void *host = NULL;
@@ -47,7 +48,9 @@ int main(void)
     assert(nfsc_guest_memory_resolver_resolve(&resolver, 0x10004, 20,
         NFSC_GUEST_ACCESS_READ, &host, &contiguous));
     assert(host == vma + 4 && contiguous == sizeof(vma) - 4);
-    assert(!nfsc_guest_memory_resolver_resolve(&resolver, 0x10004, 1,
+    assert(nfsc_guest_memory_resolver_add_vma(&resolver, 0x11000,
+        sizeof(readonly_vma), readonly_vma, NFSC_GUEST_VMA_READ));
+    assert(!nfsc_guest_memory_resolver_resolve(&resolver, 0x11000, 1,
         NFSC_GUEST_ACCESS_WRITE, &host, &contiguous));
 
     for (i = 0; i < sizeof(source); ++i)
@@ -59,6 +62,7 @@ int main(void)
         sizeof(output)) == NFSC_GUEST_ACCESS_OK);
     assert(memcmp(source, output, sizeof(source)) == 0);
 
+    assert(nfsc_guest_memory_resolver_remove_vma(&resolver, 0x11000));
     assert(nfsc_guest_memory_resolver_remove_vma(&resolver, 0x10000));
     assert(!nfsc_guest_memory_resolver_resolve(&resolver, 0x10000, 1,
         NFSC_GUEST_ACCESS_READ, &host, &contiguous));
