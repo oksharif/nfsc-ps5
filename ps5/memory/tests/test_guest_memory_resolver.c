@@ -12,7 +12,7 @@ int main(void)
     nfsc_guest_memory_resolver resolver;
     nfsc_guest_memory_access_ops ops;
     nfsc_guest_memory_access_context access;
-    unsigned char *span = (unsigned char *)calloc(1, 32);
+    unsigned char *span = (unsigned char *)calloc(1, 16384);
     unsigned char vma[24];
     unsigned char readonly_vma[8];
     unsigned char source[12];
@@ -23,7 +23,7 @@ int main(void)
 
     assert(span != NULL);
     memset(&ram, 0, sizeof(ram));
-    assert(nfsc_guest_ram_layout_init(&ram.layout, 16, 1) ==
+    assert(nfsc_guest_ram_layout_init(&ram.layout, 8192, 1) ==
            NFSC_GUEST_RAM_OK);
     ram.span_base = span;
     ram.mapped_count = 2; /* primary RAM plus one mapped mirror view */
@@ -32,12 +32,14 @@ int main(void)
     assert(nfsc_guest_memory_access_init(&access, &ops, &resolver));
 
     /* Primary and mirror addresses resolve to their own reserved views. */
-    assert(nfsc_guest_memory_resolver_resolve(&resolver, 3, 10,
+    assert(!nfsc_guest_memory_resolver_resolve(&resolver, 0, 1,
         NFSC_GUEST_ACCESS_READ, &host, &contiguous));
-    assert(host == span + 3 && contiguous == 10);
-    assert(nfsc_guest_memory_resolver_resolve(&resolver, 18, 10,
+    assert(nfsc_guest_memory_resolver_resolve(&resolver, 4099, 10,
         NFSC_GUEST_ACCESS_READ, &host, &contiguous));
-    assert(host == span + 18 && contiguous == 10);
+    assert(host == span + 4099 && contiguous == 10);
+    assert(nfsc_guest_memory_resolver_resolve(&resolver, 8194, 10,
+        NFSC_GUEST_ACCESS_READ, &host, &contiguous));
+    assert(host == span + 8194 && contiguous == 10);
 
     assert(nfsc_guest_memory_resolver_add_vma(&resolver, 0x10000,
         sizeof(vma), vma, NFSC_GUEST_VMA_READ | NFSC_GUEST_VMA_WRITE));
