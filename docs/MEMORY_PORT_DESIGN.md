@@ -168,3 +168,8 @@ The first guest-facing create path is implemented against the Carbon Xbox kernel
 The bridge copies and validates those guest structures, rejects non-null root-directory handles and unsupported object-attribute bits, copies the counted ANSI path into bounded local storage, and then calls the existing rooted/symlink-safe host NT file adapter. On success it writes the opaque 32-bit adapter handle to the guest output address and writes the guest 8-byte IOSB. If writing the handle fails after open, it closes the just-created host handle.
 
 The host integration test now creates the file through guest `OBJECT_ATTRIBUTES`, then queries metadata and performs guest-buffer read/write operations. This is still a synchronous subset: share-access arbitration, allocation-size semantics, EA buffers, full create options, case-insensitive lookup and kernel ordinal dispatch are not implemented. The path bytes are treated as the current Xbox ANSI path contract and are not transcoded.
+
+
+## Remaining synchronous guest file operations
+
+Guest wrappers are now also present for `NtSetInformationFile` (PositionInformation 14 and EndOfFileInformation 20), `NtFlushBuffersFile`, and `NtClose`. The set-information bridge copies the 64-bit guest value into a host adapter structure rather than casting guest memory. The integration test exercises position updates, EOF truncation, flush and close through these wrappers.
