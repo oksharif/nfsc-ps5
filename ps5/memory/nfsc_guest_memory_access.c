@@ -4,12 +4,15 @@
 
 static nfsc_guest_memory_access_result copy_guest(
     const nfsc_guest_memory_access_context *memory, uint32_t guest_address,
-    void *host_buffer, size_t length, nfsc_guest_memory_access access)
+    void *host_destination, const void *host_source, size_t length,
+    nfsc_guest_memory_access access)
 {
     uint64_t end = (uint64_t)guest_address + (uint64_t)length;
     size_t copied = 0;
 
-    if (!memory || !memory->ops.resolve || (!host_buffer && length))
+    if (!memory || !memory->ops.resolve ||
+        (access == NFSC_GUEST_ACCESS_READ && !host_destination && length) ||
+        (access == NFSC_GUEST_ACCESS_WRITE && !host_source && length))
         return NFSC_GUEST_ACCESS_INVALID_ARGUMENT;
     if (length == 0)
         return NFSC_GUEST_ACCESS_OK;
@@ -32,9 +35,10 @@ static nfsc_guest_memory_access_result copy_guest(
             return NFSC_GUEST_ACCESS_BAD_RESOLVER;
 
         if (access == NFSC_GUEST_ACCESS_READ)
-            memcpy((unsigned char *)host_buffer + copied, mapped, contiguous);
+            memcpy((unsigned char *)host_destination + copied, mapped,
+                   contiguous);
         else
-            memcpy(mapped, (const unsigned char *)host_buffer + copied,
+            memcpy(mapped, (const unsigned char *)host_source + copied,
                    contiguous);
         copied += contiguous;
     }
@@ -56,7 +60,7 @@ nfsc_guest_memory_access_result nfsc_guest_memory_copy_from(
     const nfsc_guest_memory_access_context *memory, void *host_destination,
     uint32_t guest_source, size_t length)
 {
-    return copy_guest(memory, guest_source, host_destination, length,
+    return copy_guest(memory, guest_source, host_destination, NULL, length,
                       NFSC_GUEST_ACCESS_READ);
 }
 
@@ -64,6 +68,6 @@ nfsc_guest_memory_access_result nfsc_guest_memory_copy_to(
     const nfsc_guest_memory_access_context *memory, uint32_t guest_destination,
     const void *host_source, size_t length)
 {
-    return copy_guest(memory, guest_destination, (void *)host_source, length,
+    return copy_guest(memory, guest_destination, NULL, host_source, length,
                       NFSC_GUEST_ACCESS_WRITE);
 }
