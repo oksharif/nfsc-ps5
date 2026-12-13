@@ -36,6 +36,7 @@ int main(void)
     nfsc_guest_memory_access_context memory;
     guest_space guest;
     nfsc_xbox_abi_file_standard_information standard;
+    nfsc_xbox_abi_file_network_open_information full_attributes;
     nfsc_xbox_abi_file_fs_size_information volume;
     nfsc_xbox_abi_io_status_block iosb;
     nfsc_ntstatus status;
@@ -105,6 +106,28 @@ int main(void)
     assert(volume.sectors_per_allocation_unit == 32);
     assert(volume.bytes_per_sector == 512);
     assert(iosb.information == sizeof(volume));
+
+
+    /* NtQueryFullAttributesFile ordinal 210: two guest pointers, no IOSB. */
+    status = nfsc_xbox_nt_query_full_attributes_file_guest(&fs, &memory,
+        40, 200);
+    assert(status == NFSC_STATUS_SUCCESS);
+    memcpy(&full_attributes, &guest.bytes[200], sizeof(full_attributes));
+    assert(full_attributes.end_of_file == 6);
+    assert(full_attributes.file_attributes == NFSC_FILE_ATTRIBUTE_NORMAL);
+    assert(full_attributes.allocation_size >= full_attributes.end_of_file);
+    {
+        uint32_t fullattr_args[2] = { 40, 200 };
+        size_t fullattr_arg_count = 0;
+        assert(nfsc_xbox_nt_dispatch_file(&fs, &memory,
+            NFSC_XBOX_ORD_NT_QUERY_FULL_ATTRIBUTES_FILE,
+            fullattr_args, 2) == NFSC_STATUS_SUCCESS);
+        memcpy(&guest.bytes[440], &(uint32_t){ 0x800000D2u }, 4);
+        assert(nfsc_xbox_nt_thunk_map_init(&thunk_map, &memory, 440, 1));
+        assert(nfsc_xbox_nt_thunk_argument_count(&thunk_map,
+            NFSC_XBOX_KERNEL_THUNK_VA_BASE, &fullattr_arg_count));
+        assert(fullattr_arg_count == 2);
+    }
 
     status = nfsc_xbox_nt_query_information_file_guest(&fs, &memory,
         handle, NFSC_FILE_STANDARD_INFORMATION, 64, 1, 8);

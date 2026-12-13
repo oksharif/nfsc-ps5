@@ -56,6 +56,12 @@ nfsc_ntstatus nfsc_xbox_nt_dispatch_file(
         return nfsc_xbox_nt_write_file_guest(fs, memory,
             args[0], args[5], args[6], args[7], args[4]);
 
+    case NFSC_XBOX_ORD_NT_QUERY_FULL_ATTRIBUTES_FILE:
+        if (arg_count != 2)
+            return NFSC_STATUS_INVALID_PARAMETER;
+        return nfsc_xbox_nt_query_full_attributes_file_guest(fs, memory,
+            args[0], args[1]);
+
     case NFSC_XBOX_ORD_NT_QUERY_INFORMATION_FILE:
         if (arg_count != 5)
             return NFSC_STATUS_INVALID_PARAMETER;

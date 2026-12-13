@@ -86,6 +86,9 @@ int nfsc_xbox_nt_thunk_argument_count(
     case NFSC_XBOX_ORD_NT_OPEN_FILE:
         count = ordinal == NFSC_XBOX_ORD_NT_OPEN_FILE ? 6 : 2;
         break;
+    case NFSC_XBOX_ORD_NT_QUERY_FULL_ATTRIBUTES_FILE:
+        count = 2;
+        break;
     case NFSC_XBOX_ORD_NT_QUERY_INFORMATION_FILE:
     case NFSC_XBOX_ORD_NT_QUERY_VOLUME_INFORMATION_FILE:
     case NFSC_XBOX_ORD_NT_SET_INFORMATION_FILE:

@@ -1,6 +1,7 @@
 #include "nfsc_xbox_nt_bridge.h"
 
 #include <string.h>
+#include <stdint.h>
 
 typedef union nfsc_file_host_buffer {
     nfsc_xbox_file_basic_information basic;
@@ -462,6 +463,91 @@ nfsc_ntstatus nfsc_xbox_nt_query_information_file_guest(
 
     return write_guest_iosb(memory, guest_iosb_address, status,
                             host_iosb.information);
+}
+
+
+#include <errno.h>
+#include <limits.h>
+#include <sys/stat.h>
+
+#define NFSC_NT_EPOCH_DELTA INT64_C(11644473600)
+static int64_t fullattr_unix_seconds_to_nt(int64_t seconds)
+{
+    if (seconds > INT64_MAX / INT64_C(10000000) - NFSC_NT_EPOCH_DELTA)
+        return INT64_MAX;
+    if (seconds < INT64_MIN / INT64_C(10000000) + NFSC_NT_EPOCH_DELTA)
+        return INT64_MIN;
+    return (seconds + NFSC_NT_EPOCH_DELTA) * INT64_C(10000000);
+}
+
+nfsc_ntstatus nfsc_xbox_nt_query_full_attributes_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    uint32_t guest_object_attributes, uint32_t guest_information_buffer)
+{
+    nfsc_guest_object_attributes32 attributes;
+    nfsc_guest_ansi_string32 name;
+    nfsc_xbox_abi_file_network_open_information output;
+    struct stat info;
+    char path[NFSC_FS_PATH_CAPACITY];
+    int rc;
+    size_t output_size = sizeof(output);
+
+    if (!fs || !memory || !guest_object_attributes ||
+        !guest_information_buffer ||
+        !validate_guest_range(memory, guest_object_attributes,
+            sizeof(attributes), NFSC_GUEST_ACCESS_READ) ||
+        !validate_guest_range(memory, guest_information_buffer,
+            output_size, NFSC_GUEST_ACCESS_WRITE) ||
+        nfsc_guest_memory_copy_from(memory, &attributes,
+            guest_object_attributes, sizeof(attributes)) !=
+            NFSC_GUEST_ACCESS_OK)
+        return NFSC_STATUS_INVALID_PARAMETER;
+
+    /* Xbox OBJECT_ATTRIBUTES32 carries an ANSI_STRING32. Root-relative
+     * names are deliberately rejected until handle-relative path semantics
+     * are implemented by the filesystem backend. */
+    if (attributes.root_directory != 0 || attributes.object_name == 0 ||
+        (attributes.attributes & ~UINT32_C(0x40)) != 0 ||
+        !validate_guest_range(memory, attributes.object_name,
+            sizeof(name), NFSC_GUEST_ACCESS_READ) ||
+        nfsc_guest_memory_copy_from(memory, &name, attributes.object_name,
+            sizeof(name)) != NFSC_GUEST_ACCESS_OK ||
+        name.length == 0 || name.length > name.maximum_length ||
+        name.length >= sizeof(path) || name.buffer == 0 ||
+        !validate_guest_range(memory, name.buffer, name.length,
+            NFSC_GUEST_ACCESS_READ) ||
+        nfsc_guest_memory_copy_from(memory, path, name.buffer, name.length) !=
+            NFSC_GUEST_ACCESS_OK)
+        return NFSC_STATUS_INVALID_PARAMETER;
+
+    if (memchr(path, '\\0', name.length) != NULL)
+        return NFSC_STATUS_INVALID_PARAMETER;
+    path[name.length] = '\\0';
+
+    rc = nfsc_xbox_fs_stat(fs, path, &info);
+    if (rc < 0)
+        return nfsc_ntstatus_from_errno(-rc);
+
+    memset(&output, 0, sizeof(output));
+    output.creation_time = 0; /* Portable POSIX stat has no birth-time field. */
+    output.last_access_time =
+        fullattr_unix_seconds_to_nt((int64_t)info.st_atime);
+    output.last_write_time =
+        fullattr_unix_seconds_to_nt((int64_t)info.st_mtime);
+    output.change_time =
+        fullattr_unix_seconds_to_nt((int64_t)info.st_ctime);
+    output.end_of_file = (int64_t)info.st_size;
+    output.allocation_size =
+        (output.end_of_file + 4095) & ~INT64_C(4095);
+    output.file_attributes = S_ISDIR(info.st_mode)
+        ? NFSC_FILE_ATTRIBUTE_DIRECTORY
+        : ((info.st_mode & 0222) ? NFSC_FILE_ATTRIBUTE_NORMAL
+                                 : NFSC_FILE_ATTRIBUTE_READONLY);
+
+    if (nfsc_guest_memory_copy_to(memory, guest_information_buffer,
+            &output, output_size) != NFSC_GUEST_ACCESS_OK)
+        return NFSC_STATUS_INVALID_PARAMETER;
+    return NFSC_STATUS_SUCCESS;
 }
 
 nfsc_ntstatus nfsc_xbox_nt_query_volume_information_file_guest(

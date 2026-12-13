@@ -10,6 +10,12 @@ extern "C" {
 
 /* Guest-facing synchronous bridges. All guest buffers and IOSBs are accessed
  * through the validated guest-memory resolver, never by pointer casting. */
+/* Xbox NtQueryFullAttributesFile: args are guest OBJECT_ATTRIBUTES32 and
+ * guest FILE_NETWORK_OPEN_INFORMATION32 output. No IOSB is part of this ABI. */
+nfsc_ntstatus nfsc_xbox_nt_query_full_attributes_file_guest(
+    nfsc_xbox_fs *fs, const nfsc_guest_memory_access_context *memory,
+    uint32_t guest_object_attributes, uint32_t guest_information_buffer);
+
 nfsc_ntstatus nfsc_xbox_nt_close_guest(
     nfsc_xbox_fs *fs, nfsc_xbox_handle handle);
 
