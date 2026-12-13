@@ -145,3 +145,17 @@ The access callback now has a concrete resolver for the existing RAM map and exp
 - The resolver does not allocate memory, create PS5 mappings, or assume that a direct-memory API is callable. It consumes the live RAM map and host pointers supplied by the eventual PS5 VM backend.
 
 Host tests cover primary RAM and mirror address selection, VMA boundary clipping, overlapping-range rejection, RAM-window exclusion, read/write permissions, copy round-trips and removal. This is now the concrete portable address resolver, but it is not yet a complete PS5 host VM implementation: platform mapping, backing creation, protections and runtime lifetime synchronization remain open.
+
+
+## Guest-buffer NT file I/O
+
+The guest bridge now also exposes synchronous `NtReadFile` and `NtWriteFile` wrappers for the data buffer and optional 64-bit byte offset:
+
+- The complete guest data range and IOSB are permission-checked before the file operation begins.
+- Optional byte offsets are copied from guest memory as 64-bit values and rejected if negative.
+- I/O is transferred in bounded 16 KiB chunks; large requests do not require a single allocation proportional to the caller's full length.
+- Reads copy host data to guest memory only through the validated resolver; writes first copy guest bytes into a bounded host buffer.
+- IOSB information reports the total transferred byte count. EOF after a partial read is returned as success with the partial byte count; EOF before any data remains EOF.
+- Host integration tests verify explicit-offset write/read round-trips, IOSB status/counts and rejection of an invalid guest buffer range.
+
+The bridge remains synchronous and does not implement Event/APC/Key semantics, asynchronous completion, cancellation or guest kernel dispatch. Mapping lifetime must remain stable for the duration of a call; the current resolver registry requires external synchronization with VMA removal.
