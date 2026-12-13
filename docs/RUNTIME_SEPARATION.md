@@ -33,6 +33,21 @@ not claim that the Carbon runtime has been linked or executed.
 - Host tests cover binding validation, register pointer identity, mutation
   through the bound view, platform-hook precedence and fallback behavior.
 
+## Host-service boundary
+
+The runtime now exposes a versioned, title-neutral host-service table in
+`ps5/runtime/nfsc_runtime_platform.h`. It separates guest-memory access,
+host-thread lifecycle, monotonic time/sleep, and optional waitable events from
+the Recompiler core. The validator checks both advertised capabilities and
+the completeness of each function table; it rejects ABI-version mismatches
+and providers that advertise services they do not implement.
+
+Only guest memory, threads, and monotonic time are currently mandatory for
+runtime initialization. Waitable events remain optional until the Carbon
+kernel-import audit establishes the exact required object semantics. The
+interface is a contract only: no PS5 kernel implementation or Xbox object
+manager is claimed by this change.
+
 ## Carbon integration seam
 
 At the pinned Carbon revision
@@ -65,9 +80,9 @@ and its host tests.
 - No NFSU2 game code, title IDs, game data, save-path constants or generated
   C is imported by this module.
 - No Carbon generated C or local XBE is included.
-- No `RECOMP_ITAIL` adapter is implemented here. Tail calls must be audited
-  separately because their return-address/stack contract differs from ordinary
-  indirect calls; do not assume the normal thunk callback is valid for both.
+- No `RECOMP_ITAIL` adapter is implemented here. Tail-call stack behavior must
+  be verified against the pinned generated runtime before selecting a callback
+  shim; the ordinary-call thunk adapter is not assumed to cover it.
 - No full runtime connection, game boot, PS5 native executable, SELF/FSELF or
   PKG is produced by this change.
 - GPU, audio, input, USB, threading, timers and object-manager services remain
