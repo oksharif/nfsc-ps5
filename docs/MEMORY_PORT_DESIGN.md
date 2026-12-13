@@ -132,3 +132,16 @@ The bridge is compiled as a separate library and is included in the PS5 target g
 
 
 The bridge now has an end-to-end host integration test using a bounded guest-memory resolver and a temporary Carbon-style game root. It verifies StandardInformation and VolumeSizeInformation payload conversion, guest IOSB byte counts, short-buffer status and unsupported-class handling. The bridge build/test workflow and the guest-memory overflow workflow both pass on the current implementation.
+
+
+## Concrete guest-address resolver (portable core)
+
+The access callback now has a concrete resolver for the existing RAM map and explicitly registered extended-VMA regions:
+
+- RAM and mirror guest addresses resolve through the already-created contiguous reserved span. Each alias view is selected by guest virtual offset; the actual shared-backing aliasing remains the responsibility of the RAM-map platform backend.
+- Extended VMA regions are registered only after the platform has mapped their backing. Registration rejects zero/overflowing ranges, overlap with RAM/mirrors, overlap with other VMAs, invalid permissions and host-pointer overflow.
+- Each VMA carries explicit read/write permissions. Resolution returns only the contiguous bytes remaining in that region, allowing the generic copy layer to split at VMA boundaries.
+- Removing a VMA unregisters it; the caller must first ensure the host mapping is no longer in use. Registration/removal and guest copies must be externally serialized; this portable registry intentionally does not invent a locking policy for the PS5 runtime.
+- The resolver does not allocate memory, create PS5 mappings, or assume that a direct-memory API is callable. It consumes the live RAM map and host pointers supplied by the eventual PS5 VM backend.
+
+Host tests cover primary RAM and mirror address selection, VMA boundary clipping, overlapping-range rejection, RAM-window exclusion, read/write permissions, copy round-trips and removal. This is now the concrete portable address resolver, but it is not yet a complete PS5 host VM implementation: platform mapping, backing creation, protections and runtime lifetime synchronization remain open.
